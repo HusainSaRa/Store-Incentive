@@ -1,13 +1,10 @@
-import {
-  CloudUpload,
-  Download,
-  Plus,
-  Save,
-  Sparkles,
-  Trash2,
-  Upload,
-} from 'lucide-react';
-import type { StaffMember, StaffRole, WeekEntry } from '../types/incentive';
+import { CloudUpload, Plus, Sparkles, Trash2 } from 'lucide-react';
+import type {
+  StaffMasterRecord,
+  StaffMember,
+  StaffRole,
+  WeekEntry,
+} from '../types/incentive';
 import { MONTH_NAMES, getDaysInMonth } from '../utils/incentiveEngine';
 
 interface EntryViewProps {
@@ -17,24 +14,22 @@ interface EntryViewProps {
   selectedYear: number;
   weeks: WeekEntry[];
   staff: StaffMember[];
+  staffDirectory: StaffMasterRecord[];
   onSelectShop: (shop: string) => void;
   onSelectMonth: (month: number) => void;
   onSelectYear: (year: number) => void;
   onUpdateWeek: (index: number, field: keyof WeekEntry, value: number) => void;
   onAddStaff: () => void;
+  onUpdateStaffId: (index: number, staffId: string) => void;
   onUpdateStaffField: (
     index: number,
-    field: 'id' | 'name' | 'role',
+    field: 'name' | 'role',
     value: string
   ) => void;
   onUpdateStaffDays: (staffIndex: number, weekIndex: number, value: number) => void;
   onRemoveStaff: (index: number) => void;
   onLoadSampleData: () => void;
-  onSaveEntry: () => void;
-  onSyncEntryDrive: () => void;
-  onExportBackup: () => void;
-  onTriggerImportBackup: () => void;
-  onClearEntry: () => void;
+  onSubmitEntry: () => void;
 }
 
 export function EntryView({
@@ -44,25 +39,32 @@ export function EntryView({
   selectedYear,
   weeks,
   staff,
+  staffDirectory,
   onSelectShop,
   onSelectMonth,
   onSelectYear,
   onUpdateWeek,
   onAddStaff,
+  onUpdateStaffId,
   onUpdateStaffField,
   onUpdateStaffDays,
   onRemoveStaff,
   onLoadSampleData,
-  onSaveEntry,
-  onSyncEntryDrive,
-  onExportBackup,
-  onTriggerImportBackup,
-  onClearEntry,
+  onSubmitEntry,
 }: EntryViewProps) {
   const totalDaysInMonth = getDaysInMonth(selectedMonth, selectedYear);
 
   return (
     <div className="space-y-6">
+      {/* Staff ID Suggestions from Staff Data Master */}
+      <datalist id="entry-staff-id-list">
+        {staffDirectory.map((rec) => (
+          <option key={rec.id} value={rec.id}>
+            {rec.name} ({rec.role})
+          </option>
+        ))}
+      </datalist>
+
       {/* Context Selector */}
       <section className="bg-white border border-slate-200 rounded-xl p-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
@@ -227,7 +229,7 @@ export function EntryView({
               2. Staff Attendance Entry
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Add staff members and enter working days for Weeks 1–4
+              Enter Staff ID to automatically fetch Staff Name &amp; Role from Staff Data, then enter working days for Weeks 1–4
             </p>
           </div>
           <button
@@ -244,7 +246,7 @@ export function EntryView({
           <table className="w-full text-sm border-collapse min-w-[780px]">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                <th className="py-3 px-4 text-left w-28">Staff ID</th>
+                <th className="py-3 px-4 text-left w-32">Staff ID</th>
                 <th className="py-3 px-4 text-left min-w-[200px]">Staff Name</th>
                 <th className="py-3 px-3 text-left w-44">Role</th>
                 <th className="py-3 px-3 text-center">W-1 Days</th>
@@ -271,18 +273,22 @@ export function EntryView({
                 </tr>
               ) : (
                 staff.map((st, idx) => (
-                  <tr key={`${st.id}-${idx}`} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={idx} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-2.5 px-4">
                       <input
                         type="text"
+                        list="entry-staff-id-list"
+                        aria-label={`Staff ${idx + 1} ID`}
                         value={st.id}
-                        onChange={(e) => onUpdateStaffField(idx, 'id', e.target.value)}
-                        className="w-24 h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-semibold focus:outline-none focus:border-indigo-700"
+                        onChange={(e) => onUpdateStaffId(idx, e.target.value)}
+                        placeholder="Staff ID"
+                        className="w-28 h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-semibold focus:outline-none focus:border-indigo-700"
                       />
                     </td>
                     <td className="py-2.5 px-4">
                       <input
                         type="text"
+                        aria-label={`Staff ${idx + 1} Name`}
                         value={st.name}
                         onChange={(e) => onUpdateStaffField(idx, 'name', e.target.value)}
                         className="w-full min-w-[180px] h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-indigo-700"
@@ -290,6 +296,7 @@ export function EntryView({
                     </td>
                     <td className="py-2.5 px-3">
                       <select
+                        aria-label={`Staff ${idx + 1} Role`}
                         value={st.role}
                         onChange={(e) => onUpdateStaffField(idx, 'role', e.target.value as StaffRole)}
                         className="w-40 h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold focus:outline-none focus:border-indigo-700"
@@ -337,51 +344,15 @@ export function EntryView({
         </div>
       </section>
 
-      {/* Action Strip */}
-      <section className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center gap-2.5">
+      {/* Single Submit Action Strip (Drive Sheet + Sync Drive) */}
+      <section className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-end">
         <button
           type="button"
-          onClick={onSaveEntry}
-          className="h-10 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap cursor-pointer"
-        >
-          <Save className="w-4 h-4" />
-          <span>Save &amp; Submit to Drive Sheet</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onSyncEntryDrive}
-          className="h-10 px-4 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap cursor-pointer"
+          onClick={onSubmitEntry}
+          className="h-11 px-6 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold inline-flex items-center gap-2 transition whitespace-nowrap cursor-pointer"
         >
           <CloudUpload className="w-4 h-4" />
-          <span>Sync Entry to Drive</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onExportBackup}
-          className="h-10 px-3.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap cursor-pointer"
-        >
-          <Download className="w-4 h-4 text-slate-600" />
-          <span>Local Backup (.xlsx)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onTriggerImportBackup}
-          className="h-10 px-3.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap cursor-pointer"
-        >
-          <Upload className="w-4 h-4 text-slate-600" />
-          <span>Load Backup (.xlsx)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onClearEntry}
-          className="h-10 px-3.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap ml-auto cursor-pointer"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          <span>Clear Data</span>
+          <span>Submit &amp; Sync Drive Sheet</span>
         </button>
       </section>
     </div>

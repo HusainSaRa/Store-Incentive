@@ -18,6 +18,7 @@ import {
 import type {
   BonusConfig,
   LedgerCalculation,
+  StaffMasterRecord,
   StaffMember,
   StaffRole,
   WeekEntry,
@@ -32,6 +33,7 @@ interface IncentiveViewProps {
   hasSavedEntry: boolean;
   weeks: WeekEntry[];
   staff: StaffMember[];
+  staffDirectory: StaffMasterRecord[];
   bonusConfig: BonusConfig;
   ledger: LedgerCalculation;
   onSelectShop: (shop: string) => void;
@@ -39,6 +41,7 @@ interface IncentiveViewProps {
   onSelectYear: (year: number) => void;
   onUpdateWeek: (index: number, field: keyof WeekEntry, value: number) => void;
   onAddStaff: () => void;
+  onUpdateStaffId: (index: number, staffId: string) => void;
   onUpdateStaffField: (
     index: number,
     field: 'id' | 'name' | 'role' | 'customBonus',
@@ -67,6 +70,7 @@ export function IncentiveView({
   hasSavedEntry,
   weeks,
   staff,
+  staffDirectory,
   bonusConfig,
   ledger,
   onSelectShop,
@@ -74,6 +78,7 @@ export function IncentiveView({
   onSelectYear,
   onUpdateWeek,
   onAddStaff,
+  onUpdateStaffId,
   onUpdateStaffField,
   onUpdateStaffDays,
   onRemoveStaff,
@@ -444,6 +449,14 @@ export function IncentiveView({
           </div>
         </div>
 
+        <datalist id="incentive-staff-id-list">
+          {staffDirectory.map((rec) => (
+            <option key={rec.id} value={rec.id}>
+              {rec.name} ({rec.role})
+            </option>
+          ))}
+        </datalist>
+
         <div className="overflow-x-auto">
           <table className="w-full text-sm border-collapse min-w-[820px]">
             <thead>
@@ -478,13 +491,14 @@ export function IncentiveView({
                 staff.map((st, idx) => {
                   const totalDays = st.days.reduce((a, b) => a + (Number(b) || 0), 0);
                   return (
-                    <tr key={`${st.id}-${idx}`} className="hover:bg-slate-50/70 transition-colors">
+                    <tr key={idx} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-2.5 px-4">
                         <input
                           type="text"
+                          list="incentive-staff-id-list"
                           aria-label={`Staff ${idx + 1} ID`}
                           value={st.id}
-                          onChange={(e) => onUpdateStaffField(idx, 'id', e.target.value)}
+                          onChange={(e) => onUpdateStaffId(idx, e.target.value)}
                           className="w-24 h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-700"
                         />
                       </td>

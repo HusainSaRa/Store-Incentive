@@ -5,10 +5,17 @@ export type UserRole = 'Admin' | 'Manager' | 'Shop User';
 export type PageId =
   | 'incentive'
   | 'entry'
+  | 'staffData'
   | 'shops'
   | 'credentials'
   | 'reports'
   | 'staffReport';
+
+export interface StaffMasterRecord {
+  id: string;
+  name: string;
+  role: StaffRole;
+}
 
 export interface WeekEntry {
   week: string;

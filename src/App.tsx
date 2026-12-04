@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   Store,
+  UserCheck,
   Users,
   X,
   AlertCircle,
@@ -20,6 +21,7 @@ import type {
   DriveConfig,
   PageId,
   SavedReport,
+  StaffMasterRecord,
   StaffMember,
   StaffRole,
   ToastMessage,
@@ -42,27 +44,31 @@ import {
   exportFinalLedgerXlsx,
   exportFolderBackupXlsx,
   exportSavedReportXlsx,
+  exportStaffDirectoryXlsx,
   exportStaffWiseXlsx,
   importFolderBackupXlsx,
+  importStaffDirectoryXlsx,
   listSavedReports,
   loadBonusConfig,
   loadCredentials,
   loadDriveConfig,
   loadMonthEntry,
   loadShops,
-  resetCredentialsStorage,
+  loadStaffDirectory,
   saveBonusConfig,
   saveCredentials,
   saveDriveConfig,
   saveMonthEntry,
   saveReportRecord,
   saveShops,
+  saveStaffDirectory,
   syncToGoogleDrive,
 } from './utils/storageAndSync';
 import { SaraLogo } from './components/SaraLogo';
 import { LoginView } from './components/LoginView';
 import { IncentiveView } from './components/IncentiveView';
 import { EntryView } from './components/EntryView';
+import { StaffDataView } from './components/StaffDataView';
 import { CredentialsView, ShopsView } from './components/ManagementViews';
 import { SavedReportsView, StaffWiseView } from './components/ReportsViews';
 import { BonusRulesModal, DriveSettingsModal } from './components/Modals';
@@ -70,6 +76,9 @@ import { BonusRulesModal, DriveSettingsModal } from './components/Modals';
 export default function App() {
   const [shops, setShops] = useState<string[]>(() => loadShops());
   const [credentials, setCredentials] = useState<UserCredential[]>(() => loadCredentials());
+  const [staffDirectory, setStaffDirectory] = useState<StaffMasterRecord[]>(() =>
+    loadStaffDirectory()
+  );
   const [bonusConfig, setBonusConfig] = useState<BonusConfig>(() => loadBonusConfig());
   const [driveConfig, setDriveConfig] = useState<DriveConfig>(() => loadDriveConfig());
   const [savedReports, setSavedReports] = useState<SavedReport[]>(() => listSavedReports());
@@ -108,6 +117,8 @@ export default function App() {
   const isAdmin = Boolean(
     currentUser && (currentUser.role === 'Admin' || currentUser.user.toLowerCase() === 'admin')
   );
+  const isManager = Boolean(currentUser && currentUser.role === 'Manager');
+  const canAccessStaffData = isAdmin || isManager;
 
   const ledger = useMemo(
     () => calculateLedger(weeks, staff, bonusConfig),
@@ -159,20 +170,18 @@ export default function App() {
     notify(`Signed in as ${found.user} (${found.role}).`, 'success');
   };
 
-  const handleResetDefaults = () => {
-    const next = resetCredentialsStorage();
-    setCredentials(next);
-    notify('Default credentials restored (admin / admin123).', 'info');
-  };
-
   const handleLogout = () => {
     setCurrentUser(null);
     setMobileNavOpen(false);
   };
 
   const handleSwitchPage = (page: PageId) => {
-    if (!isAdmin && page !== 'entry') {
-      notify('Shop User role can access Target & Attendance Entry.', 'warning');
+    if (page === 'staffData' && !canAccessStaffData) {
+      notify('Staff Data is restricted to Admin and Manager roles.', 'warning');
+      return;
+    }
+    if (!isAdmin && page !== 'entry' && page !== 'staffData') {
+      notify('Access restricted to Admin role.', 'warning');
       return;
     }
     setActivePage(page);
@@ -189,14 +198,40 @@ export default function App() {
     const nextNum = 101 + staff.length;
     const totalDays = getDaysInMonth(selectedMonth, selectedYear);
     const wDays = getWeekDaysDistribution(totalDays);
+    const defaultId = `S${nextNum}`;
+    const match = staffDirectory.find(
+      (rec) => rec.id.trim().toLowerCase() === defaultId.toLowerCase()
+    );
     const newMember: StaffMember = {
-      id: `S${nextNum}`,
-      name: `Staff Member ${nextNum}`,
-      role: 'Sales Executive',
+      id: defaultId,
+      name: match ? match.name : `Staff Member ${nextNum}`,
+      role: match ? match.role : 'Sales Executive',
       days: [...wDays],
     };
     setStaff((prev) => [...prev, newMember]);
     notify(`Added ${newMember.name} (${newMember.id}).`, 'success');
+  };
+
+  const handleUpdateStaffId = (index: number, staffId: string) => {
+    const trimmed = staffId.trim().toLowerCase();
+    const match = trimmed
+      ? staffDirectory.find((rec) => rec.id.trim().toLowerCase() === trimmed)
+      : undefined;
+
+    setStaff((prev) =>
+      prev.map((st, i) => {
+        if (i !== index) return st;
+        if (match) {
+          return {
+            ...st,
+            id: staffId,
+            name: match.name,
+            role: match.role,
+          };
+        }
+        return { ...st, id: staffId };
+      })
+    );
   };
 
   const handleUpdateStaffField = (
@@ -261,6 +296,7 @@ export default function App() {
       shopsList: shops,
       credentialsList: credentials,
       bonusConfig,
+      staffDirectory,
       currentContext: {
         shop: selectedShop,
         monthIdx: selectedMonth,
@@ -285,17 +321,14 @@ export default function App() {
     }
   };
 
-  const handleSaveEntry = async () => {
+  const handleSubmitEntry = async () => {
     saveMonthEntry(selectedShop, selectedMonth, selectedYear, weeks, staff);
     setHasSavedEntry(true);
-    await handleSyncDrive('entry_save', undefined, true);
+    await handleSyncDrive('entry_submit', undefined, true);
     notify(
-      `Saved entry for ${selectedShop} (${MONTH_NAMES[selectedMonth]} ${selectedYear}) & synced.`,
+      `Submitted entry for ${selectedShop} (${MONTH_NAMES[selectedMonth]} ${selectedYear}) & synced to Google Drive Sheet.`,
       'success'
     );
-    if (isAdmin) {
-      setActivePage('incentive');
-    }
   };
 
   const handleSaveRecordDirect = async () => {
@@ -499,25 +532,96 @@ export default function App() {
     await handleSyncDrive('modal_test', next, false);
   };
 
+  const handleAddStaffRecord = (record: StaffMasterRecord): boolean => {
+    if (!record.id || !record.name) {
+      notify('Enter both Staff ID and Staff Name.', 'warning');
+      return false;
+    }
+    if (
+      staffDirectory.some((r) => r.id.trim().toLowerCase() === record.id.trim().toLowerCase())
+    ) {
+      notify(`Staff ID "${record.id}" already exists in Staff Data.`, 'warning');
+      return false;
+    }
+    const next = [...staffDirectory, record];
+    setStaffDirectory(next);
+    saveStaffDirectory(next);
+    notify(`Added ${record.name} (${record.id}) to Staff Data.`, 'success');
+    return true;
+  };
+
+  const handleUpdateStaffRecord = (index: number, updated: StaffMasterRecord) => {
+    const next = staffDirectory.map((r, i) => (i === index ? updated : r));
+    setStaffDirectory(next);
+    saveStaffDirectory(next);
+  };
+
+  const handleRemoveStaffRecord = (index: number) => {
+    const target = staffDirectory[index]?.name || 'Staff';
+    const next = staffDirectory.filter((_, i) => i !== index);
+    setStaffDirectory(next);
+    saveStaffDirectory(next);
+    notify(`Removed ${target} from Staff Data.`, 'info');
+  };
+
+  const handleExportStaffDirectoryExcel = () => {
+    exportStaffDirectoryXlsx(staffDirectory);
+    notify('Exported Staff Data (.xlsx).', 'success');
+  };
+
+  const handleImportStaffDirectoryExcel = async (file: File) => {
+    try {
+      const imported = await importStaffDirectoryXlsx(file);
+      if (imported.length === 0) {
+        notify('No valid staff rows found in Excel file.', 'warning');
+        return;
+      }
+      const mergedMap = new Map<string, StaffMasterRecord>();
+      staffDirectory.forEach((rec) => {
+        mergedMap.set(rec.id.trim().toLowerCase(), rec);
+      });
+      imported.forEach((rec) => {
+        mergedMap.set(rec.id.trim().toLowerCase(), rec);
+      });
+      const next = Array.from(mergedMap.values());
+      setStaffDirectory(next);
+      saveStaffDirectory(next);
+      notify(`Imported ${imported.length} staff records from Excel.`, 'success');
+    } catch {
+      notify('Could not read Excel file. Use columns: Staff ID, Staff Name, Staff Role.', 'error');
+    }
+  };
+
   const navItems: Array<{
     id: PageId;
     label: string;
     icon: typeof Calculator;
-    adminOnly?: boolean;
+    access: 'all' | 'adminOrManager' | 'admin';
   }> = [
-    { id: 'incentive', label: 'Shop Incentive', icon: Calculator, adminOnly: true },
-    { id: 'entry', label: 'Target & Attendance', icon: ClipboardEdit },
-    { id: 'shops', label: `Shop Directory (${shops.length})`, icon: Store, adminOnly: true },
-    { id: 'credentials', label: 'Access & Roles', icon: KeyRound, adminOnly: true },
-    { id: 'reports', label: 'Saved Reports', icon: Archive, adminOnly: true },
-    { id: 'staffReport', label: 'Staff Payouts', icon: Users, adminOnly: true },
+    { id: 'incentive', label: 'Shop Incentive', icon: Calculator, access: 'admin' },
+    { id: 'entry', label: 'Target & Attendance', icon: ClipboardEdit, access: 'all' },
+    {
+      id: 'staffData',
+      label: `Staff Data (${staffDirectory.length})`,
+      icon: UserCheck,
+      access: 'adminOrManager',
+    },
+    { id: 'shops', label: `Shop Directory (${shops.length})`, icon: Store, access: 'admin' },
+    { id: 'credentials', label: 'Access & Roles', icon: KeyRound, access: 'admin' },
+    { id: 'reports', label: 'Saved Reports', icon: Archive, access: 'admin' },
+    { id: 'staffReport', label: 'Staff Payouts', icon: Users, access: 'admin' },
   ];
 
-  const visibleNavItems = navItems.filter((item) => !item.adminOnly || isAdmin);
+  const visibleNavItems = navItems.filter((item) => {
+    if (item.access === 'all') return true;
+    if (item.access === 'adminOrManager') return canAccessStaffData;
+    return isAdmin;
+  });
 
   const pageTitles: Record<PageId, string> = {
     incentive: 'Shop Incentive Ledger',
     entry: 'Target & Attendance Entry',
+    staffData: 'Staff Data Directory',
     shops: 'Shop Directory',
     credentials: 'Access & Roles',
     reports: 'Saved Reports Archive',
@@ -535,11 +639,7 @@ export default function App() {
       />
 
       {!currentUser ? (
-        <LoginView
-          shopCount={shops.length}
-          onLogin={handleLogin}
-          onResetDefaults={handleResetDefaults}
-        />
+        <LoginView onLogin={handleLogin} />
       ) : (
         <div className="min-h-screen bg-[#F6F8FA] flex">
           {/* Desktop Sidebar */}
@@ -742,6 +842,7 @@ export default function App() {
                   hasSavedEntry={hasSavedEntry}
                   weeks={weeks}
                   staff={staff}
+                  staffDirectory={staffDirectory}
                   bonusConfig={bonusConfig}
                   ledger={ledger}
                   onSelectShop={handleSelectShop}
@@ -749,6 +850,7 @@ export default function App() {
                   onSelectYear={handleSelectYear}
                   onUpdateWeek={handleUpdateWeek}
                   onAddStaff={handleAddStaff}
+                  onUpdateStaffId={handleUpdateStaffId}
                   onUpdateStaffField={handleUpdateStaffField}
                   onUpdateStaffDays={handleUpdateStaffDays}
                   onRemoveStaff={handleRemoveStaff}
@@ -774,22 +876,31 @@ export default function App() {
                   selectedYear={selectedYear}
                   weeks={weeks}
                   staff={staff}
+                  staffDirectory={staffDirectory}
                   onSelectShop={handleSelectShop}
                   onSelectMonth={handleSelectMonth}
                   onSelectYear={handleSelectYear}
                   onUpdateWeek={handleUpdateWeek}
                   onAddStaff={handleAddStaff}
+                  onUpdateStaffId={handleUpdateStaffId}
                   onUpdateStaffField={(idx, field, val) =>
                     handleUpdateStaffField(idx, field, val)
                   }
                   onUpdateStaffDays={handleUpdateStaffDays}
                   onRemoveStaff={handleRemoveStaff}
                   onLoadSampleData={handleLoadSampleData}
-                  onSaveEntry={handleSaveEntry}
-                  onSyncEntryDrive={() => handleSyncDrive('entry')}
-                  onExportBackup={() => handleExportBackup('current')}
-                  onTriggerImportBackup={handleTriggerImport}
-                  onClearEntry={handleClearCurrent}
+                  onSubmitEntry={handleSubmitEntry}
+                />
+              )}
+
+              {activePage === 'staffData' && canAccessStaffData && (
+                <StaffDataView
+                  staffDirectory={staffDirectory}
+                  onAddStaffRecord={handleAddStaffRecord}
+                  onUpdateStaffRecord={handleUpdateStaffRecord}
+                  onRemoveStaffRecord={handleRemoveStaffRecord}
+                  onExportStaffExcel={handleExportStaffDirectoryExcel}
+                  onImportStaffExcel={handleImportStaffDirectoryExcel}
                 />
               )}
 

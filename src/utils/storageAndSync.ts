@@ -6,6 +6,7 @@ import type {
   CalculatedStaffRow,
   DriveConfig,
   SavedReport,
+  StaffMasterRecord,
   StaffMember,
   StaffRole,
   UserCredential,
@@ -23,6 +24,7 @@ const KEYS = {
   SHOPS: 'sara_shops_list',
   CREDS: 'sara_creds_list',
   BONUS: 'sara_bonus_config',
+  STAFF_DIR: 'sara_staff_directory',
   DRIVE_URL: 'sara_drive_script_url',
   DRIVE_FOLDER: 'sara_drive_folder_id',
   DRIVE_SHEET: 'sara_drive_sheet_name',
@@ -102,6 +104,23 @@ export function saveDriveConfig(config: DriveConfig): void {
   localStorage.setItem(KEYS.DRIVE_SHEET, config.sheetName.trim() || DEFAULT_DRIVE_CONFIG.sheetName);
 }
 
+export function loadStaffDirectory(): StaffMasterRecord[] {
+  try {
+    const raw = localStorage.getItem(KEYS.STAFF_DIR);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export function saveStaffDirectory(records: StaffMasterRecord[]): void {
+  localStorage.setItem(KEYS.STAFF_DIR, JSON.stringify(records));
+}
+
 export function loadMonthEntry(
   shop: string,
   monthIdx: number,
@@ -168,6 +187,7 @@ export function buildGoogleSheetPayload(params: {
   shopsList: string[];
   credentialsList: UserCredential[];
   bonusConfig: BonusConfig;
+  staffDirectory?: StaffMasterRecord[];
   currentContext?: {
     shop: string;
     monthIdx: number;
@@ -300,6 +320,9 @@ export function buildGoogleSheetPayload(params: {
   const configRows: string[][] = [['Type', 'Name_Or_User', 'Role_Or_Info', 'Password_Or_Value']];
   params.shopsList.forEach((s, i) => configRows.push(['SHOP', s, `Shop #${i + 1}`, 'ACTIVE']));
   params.credentialsList.forEach((c) => configRows.push(['USER', c.user, c.role, c.pass]));
+  (params.staffDirectory || []).forEach((s) =>
+    configRows.push(['STAFF_MASTER', s.id, s.name, s.role])
+  );
   configRows.push([
     'BONUS_RULE',
     'RequiredWeeks',
@@ -624,11 +647,141 @@ export function exportStaffWiseXlsx(
   XLSX.writeFile(wb, 'Sara_All_Shops_Staff_Incentive_Report.xlsx');
 }
 
-export async function downloadReportPng(element: HTMLElement, fileName: string): Promise<void> {
-  const dataUrl = await toPng(element, {
-    pixelRatio: 2,
-    backgroundColor: '#ffffff',
+export function exportStaffDirectoryXlsx(records: StaffMasterRecord[]): void {
+  const wb = XLSX.utils.book_new();
+  const wsData: string[][] = [['Staff ID', 'Staff Name', 'Staff Role']];
+  records.forEach((r) => {
+    wsData.push([r.id, r.name, r.role]);
   });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(wsData), 'Staff Data');
+  XLSX.writeFile(wb, 'Sara_Staff_Data_Master.xlsx');
+}
+
+function normalizeStaffRole(raw: string): StaffRole {
+  const v = raw.trim().toLowerCase();
+  if (v === 'tailor') return 'Tailor';
+  if (v === 'manager' || v === 'mgr') return 'Manager';
+  return 'Sales Executive';
+}
+
+export async function importStaffDirectoryXlsx(file: File): Promise<StaffMasterRecord[]> {
+  const buffer = await file.arrayBuffer();
+  const wb = XLSX.read(new Uint8Array(buffer), { type: 'array' });
+  const firstSheetName = wb.SheetNames[0];
+  if (!firstSheetName) return [];
+
+  const rows = XLSX.utils.sheet_to_json<(string | number)[]>(wb.Sheets[firstSheetName], {
+    header: 1,
+  });
+  if (rows.length === 0) return [];
+
+  let idCol = 0;
+  let nameCol = 1;
+  let roleCol = 2;
+  let startRow = 0;
+
+  const header = rows[0].map((c) => String(c ?? '').trim().toLowerCase());
+  const looksLikeHeader = header.some(
+    (h) => h.includes('id') || h.includes('name') || h.includes('role')
+  );
+  if (looksLikeHeader) {
+    startRow = 1;
+    const foundId = header.findIndex((h) => h === 'staff id' || h === 'id' || h.includes('id'));
+    const foundName = header.findIndex((h) => h === 'staff name' || h === 'name' || h.includes('name'));
+    const foundRole = header.findIndex((h) => h === 'staff role' || h === 'role' || h.includes('role'));
+    if (foundId >= 0) idCol = foundId;
+    if (foundName >= 0) nameCol = foundName;
+    if (foundRole >= 0) roleCol = foundRole;
+  }
+
+  const imported: StaffMasterRecord[] = [];
+  for (let i = startRow; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r) continue;
+    const id = String(r[idCol] ?? '').trim();
+    const name = String(r[nameCol] ?? '').trim();
+    const roleRaw = String(r[roleCol] ?? 'Sales Executive').trim();
+    if (!id && !name) continue;
+    imported.push({
+      id: id || `S${101 + imported.length}`,
+      name: name || `Staff ${id}`,
+      role: normalizeStaffRole(roleRaw),
+    });
+  }
+  return imported;
+}
+
+async function captureFullReportDataUrl(element: HTMLElement): Promise<string> {
+  const wrapper = document.createElement('div');
+  wrapper.style.position = 'fixed';
+  wrapper.style.left = '-99999px';
+  wrapper.style.top = '0';
+  wrapper.style.zIndex = '-1';
+  wrapper.style.backgroundColor = '#ffffff';
+  wrapper.style.width = 'max-content';
+  wrapper.style.padding = '16px';
+
+  const clone = element.cloneNode(true) as HTMLElement;
+  clone.style.width = 'max-content';
+  clone.style.maxWidth = 'none';
+  clone.style.overflow = 'visible';
+
+  // Hide interactive no-print controls (e.g. Edit Bonus Rules button)
+  clone.querySelectorAll<HTMLElement>('.no-print').forEach((el) => {
+    el.style.display = 'none';
+  });
+
+  // Expand scrollable table wrappers so all 21 columns including Monthly Bonus render unclipped
+  clone.querySelectorAll<HTMLElement>('.overflow-x-auto').forEach((el) => {
+    el.style.overflow = 'visible';
+    el.style.width = 'max-content';
+    el.style.maxWidth = 'none';
+  });
+
+  // Disable sticky positioning inside the export clone so columns flow naturally side by side
+  clone.querySelectorAll<HTMLElement>('.sticky, .sticky-col-id, .sticky-col-name').forEach((el) => {
+    el.style.position = 'static';
+    el.style.left = 'auto';
+    el.style.boxShadow = 'none';
+  });
+
+  // Sync live input values (such as Monthly Bonus inputs) into visible static spans
+  const origInputs = Array.from(element.querySelectorAll<HTMLInputElement>('input'));
+  const cloneInputs = Array.from(clone.querySelectorAll<HTMLInputElement>('input'));
+  cloneInputs.forEach((clonedInput, idx) => {
+    const liveValue = origInputs[idx]?.value ?? clonedInput.value ?? '0';
+    const span = document.createElement('span');
+    span.textContent = liveValue;
+    span.style.display = 'inline-block';
+    span.style.fontFamily = "'JetBrains Mono', monospace";
+    span.style.fontSize = '12px';
+    span.style.fontWeight = '600';
+    span.style.color = '#0f172a';
+    span.style.padding = '4px 8px';
+    clonedInput.replaceWith(span);
+  });
+
+  wrapper.appendChild(clone);
+  document.body.appendChild(wrapper);
+
+  try {
+    // Allow browser to compute full unclipped layout dimensions
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const targetWidth = Math.ceil(clone.scrollWidth + 32);
+    const targetHeight = Math.ceil(clone.scrollHeight + 32);
+    return await toPng(wrapper, {
+      pixelRatio: 2,
+      backgroundColor: '#ffffff',
+      width: targetWidth,
+      height: targetHeight,
+    });
+  } finally {
+    document.body.removeChild(wrapper);
+  }
+}
+
+export async function downloadReportPng(element: HTMLElement, fileName: string): Promise<void> {
+  const dataUrl = await captureFullReportDataUrl(element);
   const link = document.createElement('a');
   link.download = fileName;
   link.href = dataUrl;
@@ -636,10 +789,7 @@ export async function downloadReportPng(element: HTMLElement, fileName: string):
 }
 
 export async function downloadReportPdf(element: HTMLElement, fileName: string): Promise<void> {
-  const dataUrl = await toPng(element, {
-    pixelRatio: 2,
-    backgroundColor: '#ffffff',
-  });
+  const dataUrl = await captureFullReportDataUrl(element);
   const img = new Image();
   img.src = dataUrl;
   await new Promise<void>((resolve, reject) => {

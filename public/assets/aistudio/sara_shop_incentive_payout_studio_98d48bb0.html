@@ -1,0 +1,2584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sara Shop Incentive & Payout Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Airy SaaS Dashboard Tokens (#f8fafc canvas, #ffffff cards, #e2e8f0 hairline borders) */
+        :root {
+            --canvas-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --ink-primary: #0f172a;
+            --ink-secondary: #475569;
+            --hairline: #e2e8f0;
+            --brand-indigo: #4f46e5;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--canvas-bg);
+            color: var(--ink-primary);
+            margin: 0;
+            padding: 0;
+            line-height: 1.55;
+        }
+
+        /* Non-blocking Toast Notifications */
+        #toastContainer {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 20000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 380px;
+            pointer-events: none;
+        }
+
+        .toast-banner {
+            pointer-events: auto;
+            background: #ffffff;
+            color: #0f172a;
+            border: 1px solid #e2e8f0;
+            border-left-width: 4px;
+            border-left-color: #4f46e5;
+            border-radius: 12px;
+            padding: 12px 14px;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12);
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            animation: toastEnter 0.2s ease-out;
+        }
+
+        .toast-banner.success { border-left-color: #10b981; }
+        .toast-banner.error { border-left-color: #e11d48; }
+        .toast-banner.warning { border-left-color: #f59e0b; }
+
+        @keyframes toastEnter {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Horizontal Table Container */
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            background: #ffffff;
+        }
+
+        table.airy-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 13px;
+            min-width: max-content;
+        }
+
+        table.airy-table th,
+        table.airy-table td {
+            padding: 12px 14px;
+            text-align: center;
+            border-bottom: 1px solid #f1f5f9;
+            border-right: 1px solid #f8fafc;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+
+        table.airy-table thead th {
+            background-color: #f8fafc;
+            color: #475569;
+            font-weight: 700;
+            font-size: 11.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        table.airy-table tbody tr:hover td {
+            background-color: #f8fafc;
+        }
+
+        table.airy-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Sticky Staff ID & Name Columns on 21-Column Ledger */
+        .pin-id {
+            position: sticky;
+            left: 0;
+            z-index: 4;
+            background-color: #ffffff;
+            min-width: 74px;
+        }
+
+        .pin-name {
+            position: sticky;
+            left: 74px;
+            z-index: 4;
+            background-color: #ffffff;
+            min-width: 160px;
+            box-shadow: 2px 0 8px -3px rgba(15, 23, 42, 0.08);
+        }
+
+        thead th.pin-id,
+        thead th.pin-name {
+            z-index: 8;
+            background-color: #f8fafc;
+        }
+
+        tbody tr:hover td.pin-id,
+        tbody tr:hover td.pin-name {
+            background-color: #f8fafc;
+        }
+
+        /* Soft Semantic Week Accents */
+        .w1-cell { background-color: #f8faff !important; }
+        .w2-cell { background-color: #f4fcf8 !important; }
+        .w3-cell { background-color: #fffdf5 !important; }
+        .w4-cell { background-color: #faf7ff !important; }
+
+        .w1-head { background-color: #eef2ff !important; color: #3730a3 !important; }
+        .w2-head { background-color: #ecfdf5 !important; color: #065f46 !important; }
+        .w3-head { background-color: #fffbeb !important; color: #92400e !important; }
+        .w4-head { background-color: #f5f3ff !important; color: #5b21b6 !important; }
+
+        /* Scannable Table Inputs */
+        .num-input {
+            width: 78px;
+            padding: 7px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: center;
+            color: #0f172a;
+            background: #ffffff;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .num-input.wide {
+            width: 112px;
+        }
+
+        .num-input:focus {
+            outline: none;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+        }
+
+        .day-short {
+            background-color: #fff1f2 !important;
+            color: #be123c !important;
+            border-color: #fecdd3 !important;
+        }
+
+        .day-full {
+            background-color: #ecfdf5 !important;
+            color: #047857 !important;
+            border-color: #a7f3d0 !important;
+        }
+
+        .payout-active {
+            background-color: #e0e7ff !important;
+            color: #3730a3 !important;
+            font-weight: 700 !important;
+        }
+
+        .page-section {
+            display: none;
+        }
+
+        .page-section.active {
+            display: block;
+        }
+
+        .tab-btn.active {
+            background-color: #4f46e5;
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(79, 70, 229, 0.22);
+        }
+
+        @media print {
+            body {
+                background: #ffffff !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .table-wrap {
+                overflow: visible !important;
+                border: 1px solid #cbd5e1 !important;
+            }
+            .pin-id, .pin-name {
+                position: static !important;
+                box-shadow: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-[#f8fafc] text-slate-900">
+
+    <!-- Toast Notifications -->
+    <div id="toastContainer" aria-live="polite"></div>
+
+    <!-- Hidden File Input for Excel Folder Backup Import -->
+    <input type="file" id="folderBackupInput" accept=".xlsx,.xls" class="hidden" onchange="handleFolderBackupFile(event)">
+
+    <!-- LOGIN SCREEN -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center bg-[#f8fafc] px-4 py-10">
+        <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200/90 shadow-sm p-7 sm:p-8">
+            <div class="flex flex-col items-center text-center mb-7">
+                <div class="w-16 h-16 rounded-2xl bg-indigo-50/80 border border-indigo-100 flex items-center justify-center mb-3.5">
+                    <svg class="w-10 h-10" viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg" aria-label="Sara Brand Logo">
+                        <path d="M122 18 C75 18, 42 42, 46 72 C50 98, 92 104, 125 112 C95 96, 65 86, 65 65 C65 44, 92 34, 122 36 C146 38, 160 52, 152 68 C146 78, 134 80, 132 72 C130 65, 138 62, 138 62 C125 56, 112 66, 116 79 C120 92, 146 92, 162 74 C178 55, 162 18, 122 18 Z" fill="#0f172a"/>
+                        <path d="M52 84 C95 102, 168 118, 174 162 C180 202, 132 216, 92 204 C56 193, 46 164, 64 146 C78 132, 98 140, 92 154 C88 162, 78 160, 78 160 C72 174, 86 188, 108 188 C134 188, 154 174, 150 152 C146 128, 92 108, 52 84 Z" fill="#4f46e5"/>
+                        <text x="110" y="250" font-family="'Inter', Arial, sans-serif" font-size="44" font-weight="800" font-style="italic" text-anchor="middle" letter-spacing="5" fill="#0f172a">sara</text>
+                    </svg>
+                </div>
+                <h1 class="text-xl font-bold tracking-tight text-slate-900">Sara Shop Incentive & Payout Studio</h1>
+                <p class="text-sm text-slate-500 mt-1">Sign in to manage 11 shops, targets & payouts</p>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label for="loginUsername" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Username</label>
+                    <input type="text" id="loginUsername" placeholder="Enter username"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:border-indigo-600 focus:ring-3 focus:ring-indigo-100"
+                        onkeydown="if(event.key==='Enter') handleLogin()">
+                </div>
+
+                <div>
+                    <label for="loginPass" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Password</label>
+                    <input type="password" id="loginPass" placeholder="Enter password"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:border-indigo-600 focus:ring-3 focus:ring-indigo-100"
+                        onkeydown="if(event.key==='Enter') handleLogin()">
+                </div>
+
+                <button type="button" onclick="handleLogin()"
+                    class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-xs transition">
+                    Sign In
+                </button>
+            </div>
+
+            <div class="mt-6 pt-5 border-t border-slate-100">
+                <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-xs font-medium text-slate-500">Quick Role Sign-In</span>
+                    <button type="button" onclick="resetDefaultCredentials()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">
+                        Reset Default Login
+                    </button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="quickLogin('admin', 'admin123')"
+                        class="py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/70 border border-slate-200 hover:border-indigo-200 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition">
+                        Admin
+                    </button>
+                    <button type="button" onclick="quickLogin('dubai_mgr', 'dubai123')"
+                        class="py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/70 border border-slate-200 hover:border-indigo-200 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition">
+                        Manager
+                    </button>
+                    <button type="button" onclick="quickLogin('shop', 'shop123')"
+                        class="py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/70 border border-slate-200 hover:border-indigo-200 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition">
+                        Shop User
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN STUDIO SHELL -->
+    <div id="mainApp" class="hidden min-h-screen flex flex-col bg-[#f8fafc]">
+        <!-- Airy White Top Bar -->
+        <header class="bg-white border-b border-slate-200/90 sticky top-0 z-30 no-print">
+            <div class="max-w-[1560px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-indigo-50/80 border border-indigo-100 flex items-center justify-center shrink-0">
+                        <svg class="w-7 h-7" viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M122 18 C75 18, 42 42, 46 72 C50 98, 92 104, 125 112 C95 96, 65 86, 65 65 C65 44, 92 34, 122 36 C146 38, 160 52, 152 68 C146 78, 134 80, 132 72 C130 65, 138 62, 138 62 C125 56, 112 66, 116 79 C120 92, 146 92, 162 74 C178 55, 162 18, 122 18 Z" fill="#0f172a"/>
+                            <path d="M52 84 C95 102, 168 118, 174 162 C180 202, 132 216, 92 204 C56 193, 46 164, 64 146 C78 132, 98 140, 92 154 C88 162, 78 160, 78 160 C72 174, 86 188, 108 188 C134 188, 154 174, 150 152 C146 128, 92 108, 52 84 Z" fill="#4f46e5"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2.5 flex-wrap">
+                            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">Sara Shop Incentive & Payout Studio</h1>
+                            <span id="driveSyncPill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                Drive Ready
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">11 Retail Shops · Weekly Targets, Tailor & Mukhawer Production, Attendance & Monthly Bonus</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span id="activeRoleBadge" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200/80">
+                        ADMIN
+                    </span>
+                    <button type="button" onclick="openDriveSettingsModal()"
+                        class="px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-300 transition">
+                        Drive & Go-Live Link
+                    </button>
+                    <button type="button" onclick="logout()"
+                        class="px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 transition">
+                        Logout
+                    </button>
+                </div>
+            </div>
+
+            <!-- Clean Navigation Strip -->
+            <div class="max-w-[1560px] mx-auto px-4 sm:px-6 lg:px-8 pb-3.5 flex items-center gap-1.5 overflow-x-auto">
+                <button type="button" id="tabIncentiveBtn" onclick="switchPage('pageIncentive')" class="tab-btn active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                    1. Shop Incentive
+                </button>
+                <button type="button" id="tabEntryBtn" onclick="switchPage('pageEntry')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                    2. Target & Attendance Entry
+                </button>
+                <button type="button" id="tabShopsBtn" onclick="switchPage('pageShops')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                    3. Shop Management (11 Shops)
+                </button>
+                <button type="button" id="tabCredsBtn" onclick="switchPage('pageCreds')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                    4. Login Credentials
+                </button>
+                <button type="button" id="tabReportBtn" onclick="switchPage('pageReports')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                    5. Saved Reports
+                </button>
+                <button type="button" id="tabStaffReportBtn" onclick="switchPage('pageStaffReport')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                    6. Staff Wise Incentive
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="max-w-[1560px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 flex-1 space-y-6">
+
+            <!-- TAB 1: SHOP INCENTIVE -->
+            <section id="pageIncentive" class="page-section active space-y-6">
+                <!-- Context Selector Card -->
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs no-print">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label for="shopName" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Shop Name</label>
+                            <select id="shopName" onchange="onShopOrPeriodChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-600"></select>
+                        </div>
+                        <div>
+                            <label for="monthSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Month</label>
+                            <select id="monthSelect" onchange="onMonthOrYearChange('incentive')" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-600">
+                                <option value="0">January</option>
+                                <option value="1">February</option>
+                                <option value="2">March</option>
+                                <option value="3">April</option>
+                                <option value="4">May</option>
+                                <option value="5">June</option>
+                                <option value="6">July</option>
+                                <option value="7">August</option>
+                                <option value="8">September</option>
+                                <option value="9" selected>October</option>
+                                <option value="10">November</option>
+                                <option value="11">December</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="yearSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Year</label>
+                            <select id="yearSelect" onchange="onMonthOrYearChange('incentive')" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-600">
+                                <option value="2026" selected>2026</option>
+                                <option value="2025">2025</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="monthDaysDisplay" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Month Total Days</label>
+                            <input type="text" id="monthDaysDisplay" readonly value="31 Days" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-indigo-700">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 KPI Summary Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
+                    <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Sales Achieved</span>
+                        <div id="kpiSalesAchieved" class="text-2xl font-bold text-slate-900 mt-1.5">0 AED</div>
+                        <p id="kpiSalesTarget" class="text-xs text-slate-500 mt-1">Target: 0 AED</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Weeks Qualified</span>
+                        <div id="kpiWeeksQualified" class="text-2xl font-bold text-indigo-600 mt-1.5">0 / 4</div>
+                        <p id="kpiBonusCondition" class="text-xs text-slate-500 mt-1">Bonus at 3+ weeks (100 AED)</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Payout</span>
+                        <div id="kpiTotalPayout" class="text-2xl font-bold text-emerald-600 mt-1.5">0 AED</div>
+                        <p class="text-xs text-slate-500 mt-1">Weekly shares + monthly bonus</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Staff Count</span>
+                        <div id="kpiStaffCount" class="text-2xl font-bold text-slate-900 mt-1.5">0</div>
+                        <p class="text-xs text-slate-500 mt-1">Sales, Managers & Tailors</p>
+                    </div>
+                </div>
+
+                <!-- Missing Entry Notice -->
+                <div id="entryWarningBanner" class="hidden rounded-2xl bg-amber-50 border border-amber-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 no-print">
+                    <p class="text-sm font-medium text-amber-900">
+                        No saved Target & Attendance entry found for this shop, month, and year yet. Edit directly below or open Tab 2.
+                    </p>
+                    <button type="button" onclick="switchPage('pageEntry')" class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">
+                        Open Entry Form
+                    </button>
+                </div>
+
+                <!-- 1. Weekly Targets & Production -->
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">1. Weekly Sales Targets, Tailor & Mukhawer Production</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">1.5% sales commission when Achieved ≥ Target · Tailor 1 AED/pc · Mukhawer 5 AED/pc (50% tailors, 50% non-tailors)</p>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="airy-table">
+                            <thead>
+                                <tr>
+                                    <th>Week</th>
+                                    <th>Days</th>
+                                    <th>Target (AED)</th>
+                                    <th>Achieved (AED)</th>
+                                    <th>Status (1.5%)</th>
+                                    <th>Sales Incentive</th>
+                                    <th>Tailor Pcs (1 AED)</th>
+                                    <th>Tailor Amt</th>
+                                    <th>Mukhawer Pcs (5 AED)</th>
+                                    <th>Mukhawer Amt</th>
+                                </tr>
+                            </thead>
+                            <tbody id="weeksTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 2. Staff Attendance -->
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">2. Staff Attendance & Weekly Working Days</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Short week days are highlighted in rose; full week attendance in emerald</p>
+                        </div>
+                        <button type="button" onclick="addStaffMember()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition no-print">
+                            + Add Staff
+                        </button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="airy-table">
+                            <thead>
+                                <tr>
+                                    <th>Staff ID</th>
+                                    <th>Staff Name</th>
+                                    <th>Role</th>
+                                    <th>W-1 Days</th>
+                                    <th>W-2 Days</th>
+                                    <th>W-3 Days</th>
+                                    <th>W-4 Days</th>
+                                    <th>Total Days</th>
+                                    <th class="no-print">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attendanceTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 3. Monthly Bonus & 21-Column Ledger (Exportable) -->
+                <div id="exportableReport" class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">3. Monthly Bonus & Weekly Payout Ledger</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Override individual bonuses in the Bonus column or configure shop-wide bonus rules</p>
+                        </div>
+                        <button type="button" onclick="openBonusEditModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-200 transition no-print">
+                            Edit Monthly Bonus Rules
+                        </button>
+                    </div>
+
+                    <!-- Bonus Status Bar -->
+                    <div class="bg-slate-50 rounded-xl border border-slate-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                        <div>
+                            <span class="text-slate-500 font-medium">Weeks Achieved:</span>
+                            <span id="achievedCount" class="font-bold text-slate-900 ml-1">0</span>
+                            <span class="text-slate-400">/ 4 weeks</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-slate-500 font-medium">Bonus Status:</span>
+                            <span id="bonusStatusBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Not Qualified</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 font-medium">Default Bonus / Staff:</span>
+                            <span id="bonusAmountDisplay" class="font-bold text-indigo-700 ml-1">0.00 AED</span>
+                        </div>
+                    </div>
+
+                    <!-- Clean Report Header -->
+                    <div class="rounded-xl bg-slate-900 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div id="headerShopName" class="text-base font-bold text-indigo-300">SARA PLAZA - DUBAI</div>
+                            <div id="headerMonthText" class="text-xs font-semibold uppercase tracking-wider text-slate-300 mt-0.5">INCENTIVE FOR OCTOBER 2026</div>
+                        </div>
+                        <div id="headerDate" class="text-xs font-medium text-slate-300">Date: -</div>
+                    </div>
+
+                    <!-- 21-Column Ledger with Pinned ID & Name -->
+                    <div class="table-wrap">
+                        <table id="ledgerTable" class="airy-table">
+                            <thead>
+                                <tr>
+                                    <th rowspan="2" class="pin-id">Staff ID</th>
+                                    <th rowspan="2" class="pin-name !text-left">Staff Name</th>
+                                    <th rowspan="2">Total Days</th>
+                                    <th colspan="4" class="w1-head">WEEK-1</th>
+                                    <th colspan="4" class="w2-head">WEEK-2</th>
+                                    <th colspan="4" class="w3-head">WEEK-3</th>
+                                    <th colspan="4" class="w4-head">WEEK-4</th>
+                                    <th rowspan="2">Monthly Bonus</th>
+                                    <th rowspan="2" class="bg-indigo-50 text-indigo-900">Total Incentive</th>
+                                </tr>
+                                <tr>
+                                    <th class="w1-head">Days</th><th class="w1-head">Inc.+Tailor</th><th class="w1-head">Mukh.</th><th class="w1-head">Total W1</th>
+                                    <th class="w2-head">Days</th><th class="w2-head">Inc.+Tailor</th><th class="w2-head">Mukh.</th><th class="w2-head">Total W2</th>
+                                    <th class="w3-head">Days</th><th class="w3-head">Inc.+Tailor</th><th class="w3-head">Mukh.</th><th class="w3-head">Total W3</th>
+                                    <th class="w4-head">Days</th><th class="w4-head">Inc.+Tailor</th><th class="w4-head">Mukh.</th><th class="w4-head">Total W4</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ledgerTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Action Bar -->
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-wrap items-center gap-2.5 no-print">
+                    <button type="button" onclick="saveRecordDirect()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition">
+                        Save Record & Sync Sheet
+                    </button>
+                    <button type="button" onclick="saveFullBackupToGoogleDrive('current')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition">
+                        Save Backup to Drive Sheet
+                    </button>
+                    <button type="button" onclick="exportFinalLedgerExcel()" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition">
+                        Export Final Ledger (.xlsx)
+                    </button>
+                    <button type="button" onclick="downloadImage()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold transition">
+                        Download Image (PNG)
+                    </button>
+                    <button type="button" onclick="downloadPDF()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition">
+                        PDF Backup
+                    </button>
+                    <button type="button" onclick="exportFolderBackupExcel()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold border border-slate-300 transition">
+                        Local Excel Backup (.xlsx)
+                    </button>
+                    <button type="button" onclick="triggerFolderBackupLoad()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold border border-slate-300 transition">
+                        Load Excel Backup (.xlsx)
+                    </button>
+                    <button type="button" onclick="clearAllDataCurrentScreen()" class="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-sm font-semibold border border-amber-200 transition ml-auto">
+                        Clear All Data
+                    </button>
+                </div>
+            </section>
+
+            <!-- TAB 2: TARGET & ATTENDANCE ENTRY -->
+            <section id="pageEntry" class="page-section space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label for="entryShopName" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Shop Name</label>
+                            <select id="entryShopName" onchange="loadEntryData()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-600"></select>
+                        </div>
+                        <div>
+                            <label for="entryMonthSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Month</label>
+                            <select id="entryMonthSelect" onchange="onMonthOrYearChange('entry')" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-600">
+                                <option value="0">January</option>
+                                <option value="1">February</option>
+                                <option value="2">March</option>
+                                <option value="3">April</option>
+                                <option value="4">May</option>
+                                <option value="5">June</option>
+                                <option value="6">July</option>
+                                <option value="7">August</option>
+                                <option value="8">September</option>
+                                <option value="9" selected>October</option>
+                                <option value="10">November</option>
+                                <option value="11">December</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="entryYearSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Year</label>
+                            <select id="entryYearSelect" onchange="onMonthOrYearChange('entry')" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-600">
+                                <option value="2026" selected>2026</option>
+                                <option value="2025">2025</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="entryMonthDaysDisplay" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Month Total Days</label>
+                            <input type="text" id="entryMonthDaysDisplay" readonly value="31 Days" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-indigo-700">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">1. Weekly Sales Targets & Production Entry</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Enter weekly sales target, achieved sales, tailor pieces, and mukhawer pieces</p>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="airy-table">
+                            <thead>
+                                <tr>
+                                    <th>Week</th>
+                                    <th>Days in Week</th>
+                                    <th>Target (AED)</th>
+                                    <th>Achieved (AED)</th>
+                                    <th>Tailor Pieces</th>
+                                    <th>Mukhawer Pieces</th>
+                                </tr>
+                            </thead>
+                            <tbody id="entryWeeksBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">2. Staff Attendance Entry</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Add staff members and enter working days for Weeks 1–4</p>
+                        </div>
+                        <button type="button" onclick="addEntryStaffMember()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                            + Add Staff
+                        </button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="airy-table">
+                            <thead>
+                                <tr>
+                                    <th>Staff ID</th>
+                                    <th>Staff Name</th>
+                                    <th>Role</th>
+                                    <th>W-1 Days</th>
+                                    <th>W-2 Days</th>
+                                    <th>W-3 Days</th>
+                                    <th>W-4 Days</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="entryAttendanceBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-wrap items-center gap-2.5">
+                    <button type="button" onclick="saveEntryData()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition">
+                        Save & Submit to Google Drive Sheet
+                    </button>
+                    <button type="button" onclick="saveFullBackupToGoogleDrive('entry')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition">
+                        Sync Entry to Google Drive
+                    </button>
+                    <button type="button" onclick="exportFolderBackupExcel('entry')" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold border border-slate-300 transition">
+                        Local Excel Backup (.xlsx)
+                    </button>
+                    <button type="button" onclick="triggerFolderBackupLoad()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold border border-slate-300 transition">
+                        Load Excel Backup (.xlsx)
+                    </button>
+                    <button type="button" onclick="clearEntryDataForm()" class="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-sm font-semibold border border-amber-200 transition ml-auto">
+                        Clear Data
+                    </button>
+                </div>
+            </section>
+
+            <!-- TAB 3: SHOP MANAGEMENT -->
+            <section id="pageShops" class="page-section space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs">
+                    <h2 class="text-base font-bold text-slate-900 mb-3.5">Add New Shop</h2>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="newShopInput" placeholder="e.g. SARA BOUTIQUE - ABU DHABI"
+                            class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-600"
+                            onkeydown="if(event.key==='Enter') addNewShopAction()">
+                        <button type="button" onclick="addNewShopAction()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition shrink-0">
+                            + Add Shop
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
+                    <h2 class="text-base font-bold text-slate-900">Managed Shops List</h2>
+                    <div class="table-wrap">
+                        <table class="airy-table">
+                            <thead>
+                                <tr>
+                                    <th class="w-20">S.No</th>
+                                    <th class="!text-left">Shop Name</th>
+                                    <th class="w-32">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="shopsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: LOGIN CREDENTIALS -->
+            <section id="pageCreds" class="page-section space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs">
+                    <h2 class="text-base font-bold text-slate-900 mb-3.5">Add User Credential</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <input type="text" id="newCredUser" placeholder="Username (e.g. dubai_mgr)"
+                            class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:border-indigo-600">
+                        <select id="newCredRole" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-indigo-600">
+                            <option value="Shop User">Shop User</option>
+                            <option value="Manager">Manager</option>
+                            <option value="Admin">Admin</option>
+                        </select>
+                        <input type="text" id="newCredPass" placeholder="Password"
+                            class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:border-indigo-600">
+                        <button type="button" onclick="addNewCredential()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">
+                            + Add User
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
+                    <h2 class="text-base font-bold text-slate-900">Active User Credentials & Roles</h2>
+                    <div class="table-wrap">
+                        <table class="airy-table">
+                            <thead>
+                                <tr>
+                                    <th class="w-16">S.No</th>
+                                    <th class="!text-left">Username</th>
+                                    <th>Role</th>
+                                    <th>Password</th>
+                                    <th class="w-32">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="credsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 5: SAVED REPORTS -->
+            <section id="pageReports" class="page-section space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label for="filterShop" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Filter by Shop</label>
+                            <select id="filterShop" onchange="populateSavedReportsDropdown()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold"></select>
+                        </div>
+                        <div>
+                            <label for="filterMonth" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Filter by Month</label>
+                            <select id="filterMonth" onchange="populateSavedReportsDropdown()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                                <option value="ALL">All Months</option>
+                                <option value="JANUARY">January</option>
+                                <option value="FEBRUARY">February</option>
+                                <option value="MARCH">March</option>
+                                <option value="APRIL">April</option>
+                                <option value="MAY">May</option>
+                                <option value="JUNE">June</option>
+                                <option value="JULY">July</option>
+                                <option value="AUGUST">August</option>
+                                <option value="SEPTEMBER">September</option>
+                                <option value="OCTOBER">October</option>
+                                <option value="NOVEMBER">November</option>
+                                <option value="DECEMBER">December</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="filterYear" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Filter by Year</label>
+                            <select id="filterYear" onchange="populateSavedReportsDropdown()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                                <option value="ALL">All Years</option>
+                                <option value="2026" selected>2026</option>
+                                <option value="2025">2025</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="savedReportsList" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Select Report Record</label>
+                            <select id="savedReportsList" onchange="loadSavedReport()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold"></select>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+                        <button type="button" onclick="saveFullBackupToGoogleDrive('all')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+                            Sync All Reports to Google Drive Sheet
+                        </button>
+                        <button type="button" onclick="exportSavedReportExcel()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition">
+                            Export Excel (.xlsx)
+                        </button>
+                        <button type="button" onclick="exportFolderBackupExcel('all')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-300 transition">
+                            Local All Backup (.xlsx)
+                        </button>
+                        <button type="button" onclick="triggerFolderBackupLoad()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-300 transition">
+                            Load Excel Backup (.xlsx)
+                        </button>
+                        <button type="button" onclick="deleteSavedReport()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 transition ml-auto">
+                            Delete Report
+                        </button>
+                    </div>
+                </div>
+
+                <div id="savedReportView" class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
+                    <div class="rounded-xl bg-slate-900 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div id="savedHeaderShop" class="text-base font-bold text-indigo-300">SARA PLAZA - DUBAI</div>
+                            <div id="savedHeaderMonth" class="text-xs font-semibold uppercase tracking-wider text-slate-300 mt-0.5">INCENTIVE REPORT</div>
+                        </div>
+                        <div id="savedHeaderDate" class="text-xs font-medium text-slate-300">Date: -</div>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table id="savedLedgerTable" class="airy-table">
+                            <thead>
+                                <tr>
+                                    <th>Staff ID</th>
+                                    <th class="!text-left">Staff Name</th>
+                                    <th>Total Days</th>
+                                    <th class="w1-head">Total W1</th>
+                                    <th class="w2-head">Total W2</th>
+                                    <th class="w3-head">Total W3</th>
+                                    <th class="w4-head">Total W4</th>
+                                    <th>Monthly Bonus</th>
+                                    <th class="bg-indigo-50 text-indigo-900">Total Incentive</th>
+                                </tr>
+                            </thead>
+                            <tbody id="savedLedgerBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 6: STAFF WISE INCENTIVE -->
+            <section id="pageStaffReport" class="page-section space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                        <div>
+                            <label for="filterStaffName" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Filter by Staff Name</label>
+                            <select id="filterStaffName" onchange="renderStaffWiseReport()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                                <option value="ALL">All Staff Members</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="filterStaffMonth" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Filter by Month</label>
+                            <select id="filterStaffMonth" onchange="renderStaffWiseReport()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                                <option value="ALL">All Months</option>
+                                <option value="JANUARY">January</option>
+                                <option value="FEBRUARY">February</option>
+                                <option value="MARCH">March</option>
+                                <option value="APRIL">April</option>
+                                <option value="MAY">May</option>
+                                <option value="JUNE">June</option>
+                                <option value="JULY">July</option>
+                                <option value="AUGUST">August</option>
+                                <option value="SEPTEMBER">September</option>
+                                <option value="OCTOBER">October</option>
+                                <option value="NOVEMBER">November</option>
+                                <option value="DECEMBER">December</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="filterStaffYear" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Filter by Year</label>
+                            <select id="filterStaffYear" onchange="renderStaffWiseReport()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                                <option value="ALL">All Years</option>
+                                <option value="2026" selected>2026</option>
+                                <option value="2025">2025</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                            </select>
+                        </div>
+                        <div>
+                            <button type="button" onclick="exportStaffWiseExcel()" class="w-full px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition">
+                                Export Staff Report (.xlsx)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
+                    <h2 class="text-base font-bold text-slate-900">Staff Incentive Summary Across All Shops</h2>
+                    <div class="table-wrap">
+                        <table id="staffLedgerTable" class="airy-table">
+                            <thead>
+                                <tr>
+                                    <th>Staff ID</th>
+                                    <th class="!text-left">Staff Name</th>
+                                    <th class="!text-left">Shop Name</th>
+                                    <th>Month</th>
+                                    <th>Year</th>
+                                    <th class="bg-indigo-50 text-indigo-900">Total Incentive (AED)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="staffLedgerBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- BONUS RULE MODAL -->
+    <div id="bonusModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-2xs z-50 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-bold text-slate-900">Edit Monthly Bonus Rules</h3>
+                <button type="button" onclick="closeBonusEditModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 py-1 rounded-lg">✕</button>
+            </div>
+
+            <div>
+                <label for="editRequiredWeeks" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Minimum Weeks Achieved for Bonus</label>
+                <select id="editRequiredWeeks" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                    <option value="3">3 or 4 Weeks (Default 100 AED)</option>
+                    <option value="4">Strictly 4 Weeks (Default 100 AED)</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="editBonusAmount" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Default Bonus Amount per Staff (AED)</label>
+                <input type="number" id="editBonusAmount" value="100" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+            </div>
+
+            <div class="pt-2 flex justify-end gap-2">
+                <button type="button" onclick="closeBonusEditModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                    Cancel
+                </button>
+                <button type="button" onclick="saveBonusEditModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                    Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GOOGLE DRIVE, APPS SCRIPT & HTTPS GO-LIVE MODAL -->
+    <div id="driveSettingsModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-2xs z-50 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">Google Drive Sync & Live Store URL</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Connect Google Sheets and publish an HTTPS link for your shops</p>
+                </div>
+                <button type="button" onclick="closeDriveSettingsModal()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="sm:col-span-2">
+                    <label for="driveScriptUrl" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Google Apps Script Web App URL</label>
+                    <input type="url" id="driveScriptUrl" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono">
+                </div>
+                <div>
+                    <label for="driveFolderId" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Google Drive Folder ID</label>
+                    <input type="text" id="driveFolderId" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono">
+                </div>
+                <div>
+                    <label for="driveSheetName" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Google Sheet File Name in Drive</label>
+                    <input type="text" id="driveSheetName" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="saveDriveConfig()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                    Save Drive Settings
+                </button>
+                <button type="button" onclick="saveFullBackupToGoogleDrive('modal_test')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                    Test & Sync Now to Drive
+                </button>
+            </div>
+
+            <!-- HTTPS Store Link Setup Guide -->
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2 text-xs text-slate-700">
+                <div class="font-bold text-slate-900 text-sm">How to Get an HTTPS Link for All Stores</div>
+                <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
+                    <li>Save this file as <code>index.html</code> on your computer.</li>
+                    <li>Go to <strong>app.netlify.com/drop</strong> (free) and drag-and-drop the folder containing <code>index.html</code> — Netlify immediately generates a shareable <code>https://...netlify.app</code> link you can send to every store.</li>
+                    <li>In Google Sheets &rarr; <em>Extensions &rarr; Apps Script</em>, paste the script below, deploy as <strong>Web app</strong> (<em>Execute as: Me</em>, <em>Who has access: Anyone</em>), and paste the <code>/exec</code> URL above.</li>
+                </ol>
+            </div>
+
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-700">Google Apps Script Code</span>
+                    <button type="button" onclick="copyAppsScriptCode()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">
+                        Copy Code
+                    </button>
+                </div>
+                <textarea id="appsScriptSnippet" readonly class="w-full h-44 p-3 rounded-xl bg-slate-900 text-slate-100 font-mono text-xs border border-slate-700">function doPost(e) {
+  try {
+    var p = e.parameter || {};
+    var folderId = p.folderId || "1HwM5YEFdNEHv7JZhdUW_Ry4OneQdhYXZ";
+    var folder = DriveApp.getFolderById(folderId);
+
+    if (p.photoData && p.fileName) {
+      var parts = p.photoData.split(",");
+      var mime = parts[0].match(/:(.*?);/)[1];
+      var bytes = Utilities.base64Decode(parts[1]);
+      var blob = Utilities.newBlob(bytes, mime, p.fileName);
+      var existing = folder.getFilesByName(p.fileName);
+      while (existing.hasNext()) { existing.next().setTrashed(true); }
+      var file = folder.createFile(blob);
+      return ContentService.createTextOutput(JSON.stringify({ status: "ok", fileId: file.getId() })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (p.action === "saveIncentiveSheet" && p.payload) {
+      var data = JSON.parse(p.payload);
+      var sheetTitle = p.sheetName || "SARA_SHOP_INCENTIVE_MASTER_SHEET";
+      var ss = null;
+      var files = folder.getFilesByName(sheetTitle);
+      while (files.hasNext()) {
+        var f = files.next();
+        if (f.getMimeType() === MimeType.GOOGLE_SHEETS && !f.isTrashed()) {
+          ss = SpreadsheetApp.openById(f.getId());
+          break;
+        }
+      }
+      if (!ss) {
+        ss = SpreadsheetApp.create(sheetTitle);
+        var createdFile = DriveApp.getFileById(ss.getId());
+        folder.addFile(createdFile);
+        DriveApp.getRootFolder().removeFile(createdFile);
+      }
+
+      writeTab(ss, "Weeks_Entry", data.weeksRows);
+      writeTab(ss, "Staff_Entry", data.staffRows);
+      writeTab(ss, "Saved_Reports", data.reportRows);
+      writeTab(ss, "Shops_And_Users", data.configRows);
+
+      var defaultSheet = ss.getSheetByName("Sheet1");
+      if (defaultSheet && ss.getSheets().length > 1) {
+        ss.deleteSheet(defaultSheet);
+      }
+
+      return ContentService.createTextOutput(JSON.stringify({ status: "ok", sheetId: ss.getId(), url: ss.getUrl() })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ status: "ignored" })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function writeTab(ss, tabName, rows) {
+  if (!rows || !rows.length) return;
+  var sheet = ss.getSheetByName(tabName) || ss.insertSheet(tabName);
+  sheet.clearContents();
+  sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  sheet.getRange(1, 1, 1, rows[0].length).setFontWeight("bold").setBackground("#e0e7ff");
+  sheet.setFrozenRows(1);
+}</textarea>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* Toast Helper */
+        function notify(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `toast-banner ${type}`;
+            toast.innerHTML = `<span class="leading-snug">${escapeHtml(message)}</span><button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-700 font-bold text-xs px-1">✕</button>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                if (toast.parentElement) toast.remove();
+            }, 4000);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        /* Google Drive & Apps Script Configuration */
+        const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwMxFviQJWf-PiSE9wfzPXa3ZcU1aNShjC7dcSsOYc7Ki7lJt4btaXF0_ias9Y0OF3O/exec";
+        const DEFAULT_FOLDER_ID = "1HwM5YEFdNEHv7JZhdUW_Ry4OneQdhYXZ";
+        const DEFAULT_SHEET_NAME = "SARA_SHOP_INCENTIVE_MASTER_SHEET";
+
+        function loadDriveConfig() {
+            const url = localStorage.getItem('sara_drive_script_url') || DEFAULT_SCRIPT_URL;
+            const fid = localStorage.getItem('sara_drive_folder_id') || DEFAULT_FOLDER_ID;
+            const sname = localStorage.getItem('sara_drive_sheet_name') || DEFAULT_SHEET_NAME;
+            if (document.getElementById('driveScriptUrl')) document.getElementById('driveScriptUrl').value = url;
+            if (document.getElementById('driveFolderId')) document.getElementById('driveFolderId').value = fid;
+            if (document.getElementById('driveSheetName')) document.getElementById('driveSheetName').value = sname;
+        }
+
+        function saveDriveConfig() {
+            const url = document.getElementById('driveScriptUrl').value.trim() || DEFAULT_SCRIPT_URL;
+            const fid = document.getElementById('driveFolderId').value.trim() || DEFAULT_FOLDER_ID;
+            const sname = document.getElementById('driveSheetName').value.trim() || DEFAULT_SHEET_NAME;
+            localStorage.setItem('sara_drive_script_url', url);
+            localStorage.setItem('sara_drive_folder_id', fid);
+            localStorage.setItem('sara_drive_sheet_name', sname);
+            notify('Google Drive settings saved.', 'success');
+            closeDriveSettingsModal();
+        }
+
+        function openDriveSettingsModal() {
+            loadDriveConfig();
+            const modal = document.getElementById('driveSettingsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDriveSettingsModal() {
+            const modal = document.getElementById('driveSettingsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyAppsScriptCode() {
+            const ta = document.getElementById('appsScriptSnippet');
+            if (!ta) return;
+            ta.select();
+            try {
+                document.execCommand('copy');
+                notify('Apps Script code copied.', 'success');
+            } catch (err) {
+                notify('Please copy the script manually.', 'warning');
+            }
+        }
+
+        function setDriveSyncStatus(text, badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200') {
+            const pill = document.getElementById('driveSyncPill');
+            if (!pill) return;
+            pill.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}`;
+            pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-current"></span>${escapeHtml(text)}`;
+        }
+
+        function buildGoogleSheetPayload() {
+            const weeksRows = [["Shop", "MonthIndex", "Year", "Week", "Days", "Target", "Achieved", "Tailor", "Mukhawer"]];
+            const staffRows = [["Shop", "MonthIndex", "Year", "Staff ID", "Staff Name", "Role", "W1 Days", "W2 Days", "W3 Days", "W4 Days", "Custom Bonus"]];
+            const reportRows = [["Shop", "Month", "Year", "Date", "Staff ID", "Staff Name", "Total Days", "W1", "W2", "W3", "W4", "Bonus", "Total Incentive"]];
+
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k.startsWith('sara_entry_')) {
+                    try {
+                        const raw = k.replace('sara_entry_', '');
+                        const match = raw.match(/^(.*?)_(\d+)_(\d{4})$/);
+                        if (!match) continue;
+                        const shop = match[1];
+                        const monthIdx = match[2];
+                        const year = match[3];
+                        const entryData = JSON.parse(localStorage.getItem(k));
+
+                        (entryData.weeks || []).forEach(w => {
+                            weeksRows.push([
+                                shop, String(monthIdx), String(year), w.week || "",
+                                Number(w.days) || 0, Number(w.target) || 0, Number(w.achieved) || 0,
+                                Number(w.tailor) || 0, Number(w.mukhawer) || 0
+                            ]);
+                        });
+
+                        (entryData.staff || []).forEach(st => {
+                            const d = Array.isArray(st.days) ? st.days : [0, 0, 0, 0];
+                            staffRows.push([
+                                shop, String(monthIdx), String(year), st.id || "", st.name || "",
+                                st.role || "Sales Executive", Number(d[0]) || 0, Number(d[1]) || 0,
+                                Number(d[2]) || 0, Number(d[3]) || 0,
+                                st.customBonus !== undefined ? Number(st.customBonus) : ""
+                            ]);
+                        });
+                    } catch (e) {}
+                } else if (k.startsWith('sara_saved_report_')) {
+                    try {
+                        const rep = JSON.parse(localStorage.getItem(k));
+                        (rep.staffData || []).forEach(s => {
+                            reportRows.push([
+                                rep.shop || "", rep.month || "", String(rep.year || ""), rep.date || "",
+                                s.id || "", s.name || "", Number(s.totalDays) || 0,
+                                Number(s.w1) || 0, Number(s.w2) || 0, Number(s.w3) || 0, Number(s.w4) || 0,
+                                Number(s.bonus) || 0, Number(s.totalIncentive) || 0
+                            ]);
+                        });
+                    } catch (e) {}
+                }
+            }
+
+            const isEntryPage = document.getElementById('pageEntry')?.classList.contains('active');
+            const curShop = isEntryPage ? document.getElementById('entryShopName').value : document.getElementById('shopName').value;
+            const curMonthIdx = isEntryPage ? document.getElementById('entryMonthSelect').value : document.getElementById('monthSelect').value;
+            const curYear = isEntryPage ? document.getElementById('entryYearSelect').value : document.getElementById('yearSelect').value;
+
+            if (curShop && !localStorage.getItem(getEntryKey(curShop, curMonthIdx, curYear))) {
+                (weeksData || []).forEach(w => {
+                    weeksRows.push([curShop, String(curMonthIdx), String(curYear), w.week || "", Number(w.days) || 0, Number(w.target) || 0, Number(w.achieved) || 0, Number(w.tailor) || 0, Number(w.mukhawer) || 0]);
+                });
+                (staffList || []).forEach(st => {
+                    const d = Array.isArray(st.days) ? st.days : [0, 0, 0, 0];
+                    staffRows.push([curShop, String(curMonthIdx), String(curYear), st.id || "", st.name || "", st.role || "Sales Executive", Number(d[0]) || 0, Number(d[1]) || 0, Number(d[2]) || 0, Number(d[3]) || 0, st.customBonus !== undefined ? Number(st.customBonus) : ""]);
+                });
+            }
+
+            const configRows = [["Type", "Name_Or_User", "Role_Or_Info", "Password_Or_Value"]];
+            shopsList.forEach((s, i) => configRows.push(["SHOP", s, "Shop #" + (i + 1), "ACTIVE"]));
+            credentialsList.forEach(c => configRows.push(["USER", c.user, c.role, c.pass]));
+            configRows.push(["BONUS_RULE", "RequiredWeeks", String(bonusConfig.requiredWeeks), String(bonusConfig.bonusAmount)]);
+
+            return { weeksRows, staffRows, reportRows, configRows };
+        }
+
+        function saveFullBackupToGoogleDrive(triggerSource, silent = false) {
+            const scriptUrl = (localStorage.getItem('sara_drive_script_url') || DEFAULT_SCRIPT_URL).trim();
+            const folderId = (localStorage.getItem('sara_drive_folder_id') || DEFAULT_FOLDER_ID).trim();
+            const sheetName = (localStorage.getItem('sara_drive_sheet_name') || DEFAULT_SHEET_NAME).trim();
+
+            if (!scriptUrl || !scriptUrl.includes('/exec')) {
+                if (!silent) notify('Please configure a valid Google Apps Script /exec URL.', 'warning');
+                return;
+            }
+
+            setDriveSyncStatus('Syncing...', 'bg-amber-50 text-amber-700 border-amber-200');
+
+            try {
+                const payloadObj = buildGoogleSheetPayload();
+                const params = new URLSearchParams();
+                params.append('action', 'saveIncentiveSheet');
+                params.append('folderId', folderId);
+                params.append('sheetName', sheetName);
+                params.append('triggerSource', triggerSource || 'manual');
+                params.append('payload', JSON.stringify(payloadObj));
+
+                fetch(scriptUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                    body: params.toString()
+                }).then(() => {
+                    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    setDriveSyncStatus(`Synced ${timeNow}`, 'bg-emerald-50 text-emerald-700 border-emerald-200');
+                    if (!silent) {
+                        notify(`Synced to Google Sheet "${sheetName}".`, 'success');
+                    }
+                }).catch((fetchErr) => {
+                    setDriveSyncStatus('Sync Failed', 'bg-rose-50 text-rose-700 border-rose-200');
+                    if (!silent) notify('Error syncing to Google Drive: ' + fetchErr.message, 'error');
+                });
+            } catch (err) {
+                setDriveSyncStatus('Sync Failed', 'bg-rose-50 text-rose-700 border-rose-200');
+                if (!silent) notify('Error syncing to Google Drive: ' + err.message, 'error');
+            }
+        }
+
+        /* Application State */
+        let currentLoggedInUser = 'admin';
+
+        let shopsList = [
+            "SARA PLAZA - DUBAI",
+            "SARA ARABIA - SHARJAH",
+            "SARA PLAZA - OMAN",
+            "SARA BOUTIQUE - ABU DHABI",
+            "SARA FASHION - AJMAN",
+            "SARA GLAMOUR - AL AIN",
+            "SARA LUXURY - RAS AL KHAIMAH",
+            "SARA COLLECTION - FUJAIRAH",
+            "SARA TRENDS - KUWAIT",
+            "SARA STYLE - RIYADH",
+            "SARA ELEGANCE - DOHA"
+        ];
+
+        let credentialsList = [
+            { user: "admin", role: "Admin", pass: "admin123" },
+            { user: "shop", role: "Shop User", pass: "shop123" },
+            { user: "dubai_mgr", role: "Manager", pass: "dubai123" }
+        ];
+
+        let bonusConfig = { requiredWeeks: 3, bonusAmount: 100 };
+
+        let weeksData = [
+            { week: "Week 1", days: 7, target: 50000, achieved: 52000, tailor: 40, mukhawer: 25 },
+            { week: "Week 2", days: 8, target: 50000, achieved: 48000, tailor: 35, mukhawer: 20 },
+            { week: "Week 3", days: 8, target: 50000, achieved: 51000, tailor: 42, mukhawer: 28 },
+            { week: "Week 4", days: 8, target: 70000, achieved: 75000, tailor: 50, mukhawer: 35 }
+        ];
+
+        let staffList = [];
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+        });
+
+        function loadFromStorage() {
+            const savedShops = localStorage.getItem('sara_shops_list');
+            if (savedShops) {
+                try { shopsList = JSON.parse(savedShops); } catch (e) {}
+            }
+
+            const savedCreds = localStorage.getItem('sara_creds_list');
+            if (savedCreds) {
+                try { credentialsList = JSON.parse(savedCreds); } catch (e) {}
+            }
+
+            const savedBonus = localStorage.getItem('sara_bonus_config');
+            if (savedBonus) {
+                try { bonusConfig = JSON.parse(savedBonus); } catch (e) {}
+            }
+            loadDriveConfig();
+        }
+
+        function quickLogin(user, pass) {
+            document.getElementById('loginUsername').value = user;
+            document.getElementById('loginPass').value = pass;
+            handleLogin();
+        }
+
+        function resetDefaultCredentials() {
+            localStorage.removeItem('sara_creds_list');
+            credentialsList = [
+                { user: "admin", role: "Admin", pass: "admin123" },
+                { user: "shop", role: "Shop User", pass: "shop123" },
+                { user: "dubai_mgr", role: "Manager", pass: "dubai123" }
+            ];
+            document.getElementById('loginUsername').value = 'admin';
+            document.getElementById('loginPass').value = 'admin123';
+            notify('Default credentials restored (admin / admin123).', 'info');
+        }
+
+        function handleLogin() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const pass = document.getElementById('loginPass').value.trim();
+
+            let found = credentialsList.find(c => c.user.toLowerCase() === username.toLowerCase() && c.pass === pass);
+            if (!found && username.toLowerCase() === 'admin' && pass === 'admin123') {
+                found = { user: 'admin', role: 'Admin', pass: 'admin123' };
+            }
+
+            if (!found) {
+                notify('Invalid username or password.', 'error');
+                return;
+            }
+
+            currentLoggedInUser = found.user;
+            const isAdmin = (found.role === 'Admin' || found.user.toLowerCase() === 'admin');
+
+            document.getElementById('activeRoleBadge').innerText = `${found.role.toUpperCase()} · ${found.user}`;
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+
+            document.getElementById('tabShopsBtn').classList.toggle('hidden', !isAdmin);
+            document.getElementById('tabCredsBtn').classList.toggle('hidden', !isAdmin);
+            document.getElementById('tabReportBtn').classList.toggle('hidden', !isAdmin);
+            document.getElementById('tabStaffReportBtn').classList.toggle('hidden', !isAdmin);
+
+            initApp();
+            if (!isAdmin) {
+                switchPage('pageEntry');
+            } else {
+                switchPage('pageIncentive');
+            }
+            notify(`Signed in as ${found.user} (${found.role}).`, 'success');
+        }
+
+        function logout() {
+            document.getElementById('loginPass').value = '';
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('mainApp').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+        }
+
+        function switchPage(pageId) {
+            const curUserObj = credentialsList.find(c => c.user === currentLoggedInUser);
+            const isAdmin = curUserObj && (curUserObj.role === 'Admin' || currentLoggedInUser === 'admin');
+
+            if (!isAdmin && pageId !== 'pageEntry') {
+                notify('Shop User role can access Target & Attendance Entry.', 'warning');
+                return;
+            }
+
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+
+            if (pageId === 'pageIncentive') {
+                document.getElementById('tabIncentiveBtn').classList.add('active');
+                onShopOrPeriodChange();
+            } else if (pageId === 'pageEntry') {
+                document.getElementById('tabEntryBtn').classList.add('active');
+                loadEntryData();
+            } else if (pageId === 'pageShops') {
+                document.getElementById('tabShopsBtn').classList.add('active');
+                renderShopsTable();
+            } else if (pageId === 'pageCreds') {
+                document.getElementById('tabCredsBtn').classList.add('active');
+                renderCredsTable();
+            } else if (pageId === 'pageReports') {
+                document.getElementById('tabReportBtn').classList.add('active');
+                populateSavedReportsDropdown();
+            } else if (pageId === 'pageStaffReport') {
+                document.getElementById('tabStaffReportBtn').classList.add('active');
+                initStaffReportPage();
+            }
+        }
+
+        function initApp() {
+            populateAllDropdowns();
+            updateMonthDaysAndWeeks('incentive');
+            renderAttendanceTable();
+            renderEntryTables();
+
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('headerDate').innerText = 'Date: ' + today;
+        }
+
+        function populateAllDropdowns() {
+            const selects = [
+                document.getElementById('shopName'),
+                document.getElementById('entryShopName'),
+                document.getElementById('filterShop')
+            ];
+            selects.forEach((sel, idx) => {
+                if (!sel) return;
+                const curVal = sel.value;
+                sel.innerHTML = '';
+                if (idx === 2) {
+                    const optAll = document.createElement('option');
+                    optAll.value = 'ALL';
+                    optAll.innerText = 'All Shops (11 Shops)';
+                    sel.appendChild(optAll);
+                }
+                shopsList.forEach(shop => {
+                    const opt = document.createElement('option');
+                    opt.value = shop;
+                    opt.innerText = shop;
+                    sel.appendChild(opt);
+                });
+                if (shopsList.includes(curVal)) sel.value = curVal;
+            });
+        }
+
+        function getDaysInMonth(monthIndex, year) {
+            return new Date(year, parseInt(monthIndex, 10) + 1, 0).getDate();
+        }
+
+        function getWeekDaysDistribution(totalDays) {
+            if (totalDays === 31) return [7, 8, 8, 8];
+            if (totalDays === 30) return [7, 8, 8, 7];
+            if (totalDays === 29) return [7, 7, 8, 7];
+            return [7, 7, 7, 7];
+        }
+
+        function onMonthOrYearChange(context) {
+            updateMonthDaysAndWeeks(context);
+        }
+
+        function updateMonthDaysAndWeeks(context) {
+            let mSel, ySel, displayEl;
+            if (context === 'incentive') {
+                mSel = document.getElementById('monthSelect');
+                ySel = document.getElementById('yearSelect');
+                displayEl = document.getElementById('monthDaysDisplay');
+            } else {
+                mSel = document.getElementById('entryMonthSelect');
+                ySel = document.getElementById('entryYearSelect');
+                displayEl = document.getElementById('entryMonthDaysDisplay');
+            }
+
+            const monthIdx = parseInt(mSel.value, 10);
+            const year = parseInt(ySel.value, 10);
+            const totalDays = getDaysInMonth(monthIdx, year);
+            const monthName = mSel.options[mSel.selectedIndex].text.toUpperCase();
+
+            displayEl.value = `${totalDays} Days (${monthName})`;
+
+            const wDays = getWeekDaysDistribution(totalDays);
+            weeksData.forEach((w, i) => { w.days = wDays[i]; });
+
+            if (context === 'incentive') {
+                onShopOrPeriodChange();
+            } else {
+                renderEntryTables();
+            }
+        }
+
+        /* Tab 3: Shops */
+        function renderShopsTable() {
+            const tbody = document.getElementById('shopsTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            shopsList.forEach((shop, idx) => {
+                const actionHtml = shopsList.length > 1
+                    ? `<button type="button" onclick="removeShop(${idx})" class="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200">Delete</button>`
+                    : `<span class="text-xs text-slate-400">Default</span>`;
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="font-semibold text-slate-500">${idx + 1}</td>
+                        <td class="!text-left font-semibold text-slate-900">${escapeHtml(shop)}</td>
+                        <td>${actionHtml}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function addNewShopAction() {
+            const input = document.getElementById('newShopInput');
+            const shop = input.value.trim().toUpperCase();
+            if (!shop) {
+                notify('Enter a valid shop name.', 'warning');
+                return;
+            }
+            if (shopsList.includes(shop)) {
+                notify('Shop already exists.', 'warning');
+                return;
+            }
+            shopsList.push(shop);
+            localStorage.setItem('sara_shops_list', JSON.stringify(shopsList));
+            input.value = '';
+            populateAllDropdowns();
+            renderShopsTable();
+            notify(`Added "${shop}".`, 'success');
+        }
+
+        function removeShop(idx) {
+            if (shopsList.length <= 1) {
+                notify('At least one shop must remain.', 'warning');
+                return;
+            }
+            const removed = shopsList[idx];
+            shopsList.splice(idx, 1);
+            localStorage.setItem('sara_shops_list', JSON.stringify(shopsList));
+            populateAllDropdowns();
+            renderShopsTable();
+            notify(`Removed "${removed}".`, 'info');
+        }
+
+        /* Tab 4: Credentials */
+        function renderCredsTable() {
+            const tbody = document.getElementById('credsTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            credentialsList.forEach((c, idx) => {
+                const actionHtml = c.user !== 'admin'
+                    ? `<button type="button" onclick="removeCred('${escapeHtml(c.user)}')" class="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200">Delete</button>`
+                    : `<span class="text-xs text-slate-400">Protected</span>`;
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="font-semibold text-slate-500">${idx + 1}</td>
+                        <td class="!text-left font-semibold text-slate-900">${escapeHtml(c.user)}</td>
+                        <td><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">${escapeHtml(c.role)}</span></td>
+                        <td><input type="text" class="num-input wide" value="${escapeHtml(c.pass)}" onchange="updateUserPassword('${escapeHtml(c.user)}', this.value)"></td>
+                        <td>${actionHtml}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function addNewCredential() {
+            const u = document.getElementById('newCredUser').value.trim();
+            const r = document.getElementById('newCredRole').value;
+            const p = document.getElementById('newCredPass').value.trim();
+            if (!u || !p) {
+                notify('Enter username and password.', 'warning');
+                return;
+            }
+            if (credentialsList.some(c => c.user.toLowerCase() === u.toLowerCase())) {
+                notify('Username already exists.', 'warning');
+                return;
+            }
+            credentialsList.push({ user: u, role: r, pass: p });
+            localStorage.setItem('sara_creds_list', JSON.stringify(credentialsList));
+            document.getElementById('newCredUser').value = '';
+            document.getElementById('newCredPass').value = '';
+            renderCredsTable();
+            notify(`Created user "${u}".`, 'success');
+        }
+
+        function updateUserPassword(user, newPass) {
+            const found = credentialsList.find(c => c.user === user);
+            if (found) {
+                found.pass = newPass;
+                localStorage.setItem('sara_creds_list', JSON.stringify(credentialsList));
+                notify(`Updated password for "${user}".`, 'success');
+            }
+        }
+
+        function removeCred(user) {
+            if (user === 'admin') {
+                notify('Cannot remove admin.', 'warning');
+                return;
+            }
+            credentialsList = credentialsList.filter(c => c.user !== user);
+            localStorage.setItem('sara_creds_list', JSON.stringify(credentialsList));
+            renderCredsTable();
+            notify(`Deleted user "${user}".`, 'info');
+        }
+
+        /* Bonus Rule Modal */
+        function openBonusEditModal() {
+            document.getElementById('editRequiredWeeks').value = bonusConfig.requiredWeeks;
+            document.getElementById('editBonusAmount').value = bonusConfig.bonusAmount;
+            const modal = document.getElementById('bonusModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeBonusEditModal() {
+            const modal = document.getElementById('bonusModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveBonusEditModal() {
+            bonusConfig.requiredWeeks = parseInt(document.getElementById('editRequiredWeeks').value, 10) || 3;
+            bonusConfig.bonusAmount = parseFloat(document.getElementById('editBonusAmount').value) || 100;
+            localStorage.setItem('sara_bonus_config', JSON.stringify(bonusConfig));
+            staffList.forEach(st => { delete st.customBonus; });
+            closeBonusEditModal();
+            calculateAll();
+            notify('Monthly bonus rules updated.', 'success');
+        }
+
+        function getEntryKey(shop, monthIdx, year) {
+            return `sara_entry_${shop}_${monthIdx}_${year}`;
+        }
+
+        /* Excel Folder Backup Export & Import (.xlsx) */
+        function exportFolderBackupExcel(scope) {
+            const isEntryPage = document.getElementById('pageEntry').classList.contains('active');
+            const shop = isEntryPage ? document.getElementById('entryShopName').value : document.getElementById('shopName').value;
+            const mSel = isEntryPage ? document.getElementById('entryMonthSelect') : document.getElementById('monthSelect');
+            const monthIdx = mSel.value;
+            const monthName = mSel.options[mSel.selectedIndex].text.toUpperCase();
+            const year = isEntryPage ? document.getElementById('entryYearSelect').value : document.getElementById('yearSelect').value;
+            const dateStr = new Date().toISOString().split('T')[0];
+
+            const savedReports = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k.startsWith('sara_saved_report_')) {
+                    try {
+                        const rData = JSON.parse(localStorage.getItem(k));
+                        if (scope === 'all' || (rData.shop === shop && rData.month === monthName && String(rData.year) === String(year))) {
+                            savedReports.push(rData);
+                        }
+                    } catch (e) {}
+                }
+            }
+
+            const wb = XLSX.utils.book_new();
+            const metaRows = [
+                ["Field", "Value"],
+                ["App", "SARA_SHOP_INCENTIVE"],
+                ["ExportedAt", new Date().toISOString()],
+                ["Shop", shop],
+                ["MonthIndex", String(monthIdx)],
+                ["MonthName", monthName],
+                ["Year", String(year)],
+                ["Date", dateStr]
+            ];
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(metaRows), "Meta");
+
+            const weeksRows = [["Week", "Days", "Target", "Achieved", "Tailor", "Mukhawer"]];
+            (weeksData || []).forEach(w => {
+                weeksRows.push([w.week || "", Number(w.days) || 0, Number(w.target) || 0, Number(w.achieved) || 0, Number(w.tailor) || 0, Number(w.mukhawer) || 0]);
+            });
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(weeksRows), "Weeks_Entry");
+
+            const staffRows = [["Staff ID", "Staff Name", "Role", "W1 Days", "W2 Days", "W3 Days", "W4 Days", "Custom Bonus"]];
+            (staffList || []).forEach(st => {
+                const d = Array.isArray(st.days) ? st.days : [0, 0, 0, 0];
+                staffRows.push([st.id || "", st.name || "", st.role || "Sales Executive", Number(d[0]) || 0, Number(d[1]) || 0, Number(d[2]) || 0, Number(d[3]) || 0, st.customBonus !== undefined ? Number(st.customBonus) : ""]);
+            });
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(staffRows), "Staff_Entry");
+
+            const repRows = [["Shop", "Month", "Year", "Date", "Staff ID", "Staff Name", "Total Days", "W1", "W2", "W3", "W4", "Bonus", "Total Incentive"]];
+            savedReports.forEach(rep => {
+                (rep.staffData || []).forEach(s => {
+                    repRows.push([rep.shop || shop, rep.month || monthName, String(rep.year || year), rep.date || dateStr, s.id || "", s.name || "", Number(s.totalDays) || 0, Number(s.w1) || 0, Number(s.w2) || 0, Number(s.w3) || 0, Number(s.w4) || 0, Number(s.bonus) || 0, Number(s.totalIncentive) || 0]);
+                });
+            });
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(repRows), "Saved_Reports");
+
+            const safeShop = shop.replace(/[\\/:*?"<>|]/g, '_');
+            const fileName = scope === 'all'
+                ? `Sara_All_Folder_Backup_${dateStr}.xlsx`
+                : `Sara_${safeShop}_${monthName}_${year}_Backup_${dateStr}.xlsx`;
+
+            XLSX.writeFile(wb, fileName);
+            notify(`Downloaded "${fileName}".`, 'success');
+        }
+
+        function triggerFolderBackupLoad() {
+            document.getElementById('folderBackupInput').value = '';
+            document.getElementById('folderBackupInput').click();
+        }
+
+        function handleFolderBackupFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const dataBytes = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(dataBytes, { type: 'array' });
+
+                    let shop = "";
+                    let monthIndex = "0";
+                    let monthName = "";
+                    let year = "2026";
+                    let dateStr = new Date().toISOString().split('T')[0];
+
+                    if (wb.Sheets["Meta"]) {
+                        const metaRows = XLSX.utils.sheet_to_json(wb.Sheets["Meta"], { header: 1 });
+                        metaRows.forEach(row => {
+                            if (!row || row.length < 2) return;
+                            const k = String(row[0] || "").trim();
+                            const v = String(row[1] ?? "").trim();
+                            if (k === "Shop") shop = v;
+                            else if (k === "MonthIndex") monthIndex = v;
+                            else if (k === "MonthName") monthName = v;
+                            else if (k === "Year") year = v;
+                            else if (k === "Date") dateStr = v;
+                        });
+                    }
+
+                    const weeks = [];
+                    if (wb.Sheets["Weeks_Entry"]) {
+                        const wRows = XLSX.utils.sheet_to_json(wb.Sheets["Weeks_Entry"], { header: 1 });
+                        for (let i = 1; i < wRows.length; i++) {
+                            const r = wRows[i];
+                            if (!r || !r[0]) continue;
+                            weeks.push({
+                                week: String(r[0]).trim(),
+                                days: parseFloat(r[1]) || 0,
+                                target: parseFloat(r[2]) || 0,
+                                achieved: parseFloat(r[3]) || 0,
+                                tailor: parseFloat(r[4]) || 0,
+                                mukhawer: parseFloat(r[5]) || 0
+                            });
+                        }
+                    }
+
+                    const staff = [];
+                    if (wb.Sheets["Staff_Entry"]) {
+                        const sRows = XLSX.utils.sheet_to_json(wb.Sheets["Staff_Entry"], { header: 1 });
+                        for (let i = 1; i < sRows.length; i++) {
+                            const r = sRows[i];
+                            if (!r || (!r[0] && !r[1])) continue;
+                            const stObj = {
+                                id: String(r[0] ?? "").trim(),
+                                name: String(r[1] ?? "").trim(),
+                                role: String(r[2] ?? "Sales Executive").trim() || "Sales Executive",
+                                days: [parseFloat(r[3]) || 0, parseFloat(r[4]) || 0, parseFloat(r[5]) || 0, parseFloat(r[6]) || 0]
+                            };
+                            if (r[7] !== undefined && String(r[7]).trim() !== "") {
+                                stObj.customBonus = parseFloat(r[7]) || 0;
+                            }
+                            staff.push(stObj);
+                        }
+                    }
+
+                    if ((weeks.length > 0 || staff.length > 0) && shop && year) {
+                        localStorage.setItem(getEntryKey(shop, monthIndex, year), JSON.stringify({ weeks, staff }));
+                    }
+
+                    if (wb.Sheets["Saved_Reports"]) {
+                        const repRows = XLSX.utils.sheet_to_json(wb.Sheets["Saved_Reports"], { header: 1 });
+                        const grouped = new Map();
+                        for (let i = 1; i < repRows.length; i++) {
+                            const r = repRows[i];
+                            if (!r || (!r[4] && !r[5])) continue;
+                            const rShop = String(r[0] || shop).trim();
+                            const rMonth = String(r[1] || monthName).trim();
+                            const rYear = String(r[2] || year).trim();
+                            const rDate = String(r[3] || dateStr).trim();
+                            const grpKey = `${rShop}__${rMonth}__${rYear}__${rDate}`;
+                            if (!grouped.has(grpKey)) {
+                                grouped.set(grpKey, { shop: rShop, month: rMonth, year: rYear, date: rDate, staffData: [] });
+                            }
+                            grouped.get(grpKey).staffData.push({
+                                id: String(r[4] ?? "").trim(),
+                                name: String(r[5] ?? "").trim(),
+                                totalDays: parseFloat(r[6]) || 0,
+                                w1: parseFloat(r[7]) || 0,
+                                w2: parseFloat(r[8]) || 0,
+                                w3: parseFloat(r[9]) || 0,
+                                w4: parseFloat(r[10]) || 0,
+                                bonus: parseFloat(r[11]) || 0,
+                                totalIncentive: parseFloat(r[12]) || 0
+                            });
+                        }
+                        let idxCounter = 0;
+                        grouped.forEach(repObj => {
+                            const key = `sara_saved_report_${repObj.shop}_${repObj.month}_${repObj.year}_imported_${Date.now()}_${idxCounter++}`;
+                            localStorage.setItem(key, JSON.stringify(repObj));
+                        });
+                    }
+
+                    notify('Excel backup loaded successfully.', 'success');
+                    if (document.getElementById('pageEntry').classList.contains('active')) loadEntryData();
+                    else if (document.getElementById('pageReports').classList.contains('active')) populateSavedReportsDropdown();
+                    else if (document.getElementById('pageStaffReport').classList.contains('active')) initStaffReportPage();
+                    else onShopOrPeriodChange();
+                } catch (err) {
+                    notify('Invalid Excel backup file.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        /* Tab 2: Target & Attendance Entry */
+        function loadEntryData() {
+            const shop = document.getElementById('entryShopName').value;
+            const monthIdx = document.getElementById('entryMonthSelect').value;
+            const year = document.getElementById('entryYearSelect').value;
+            const totalDays = getDaysInMonth(monthIdx, year);
+            const wDays = getWeekDaysDistribution(totalDays);
+
+            const saved = localStorage.getItem(getEntryKey(shop, monthIdx, year));
+            if (saved) {
+                try {
+                    const data = JSON.parse(saved);
+                    weeksData = data.weeks;
+                    staffList = data.staff;
+                } catch (e) {}
+            } else {
+                weeksData = [
+                    { week: "Week 1", days: wDays[0], target: 0, achieved: 0, tailor: 0, mukhawer: 0 },
+                    { week: "Week 2", days: wDays[1], target: 0, achieved: 0, tailor: 0, mukhawer: 0 },
+                    { week: "Week 3", days: wDays[2], target: 0, achieved: 0, tailor: 0, mukhawer: 0 },
+                    { week: "Week 4", days: wDays[3], target: 0, achieved: 0, tailor: 0, mukhawer: 0 }
+                ];
+                staffList = [];
+            }
+            renderEntryTables();
+        }
+
+        function saveEntryData() {
+            const shop = document.getElementById('entryShopName').value;
+            const monthIdx = document.getElementById('entryMonthSelect').value;
+            const year = document.getElementById('entryYearSelect').value;
+
+            localStorage.setItem(getEntryKey(shop, monthIdx, year), JSON.stringify({ weeks: weeksData, staff: staffList }));
+            saveFullBackupToGoogleDrive('entry_save', true);
+            notify(`Saved entry for "${shop}" and synced to Google Drive.`, 'success');
+
+            const curUserObj = credentialsList.find(c => c.user === currentLoggedInUser);
+            const isAdmin = curUserObj && (curUserObj.role === 'Admin' || currentLoggedInUser === 'admin');
+            if (isAdmin) {
+                switchPage('pageIncentive');
+            }
+        }
+
+        function clearEntryDataForm() {
+            weeksData.forEach(w => { w.target = 0; w.achieved = 0; w.tailor = 0; w.mukhawer = 0; });
+            staffList = [];
+            renderEntryTables();
+            notify('Entry form cleared.', 'info');
+        }
+
+        function clearAllDataCurrentScreen() {
+            weeksData.forEach(w => { w.target = 0; w.achieved = 0; w.tailor = 0; w.mukhawer = 0; });
+            staffList = [];
+            renderWeeksTable();
+            renderAttendanceTable();
+            calculateAll();
+            notify('Current screen data cleared.', 'info');
+        }
+
+        /* Tab 1: Incentive View */
+        function onShopOrPeriodChange() {
+            const shop = document.getElementById('shopName').value;
+            const mSel = document.getElementById('monthSelect');
+            const monthIdx = mSel.value;
+            const monthName = mSel.options[mSel.selectedIndex].text.toUpperCase();
+            const year = document.getElementById('yearSelect').value;
+            const totalDays = getDaysInMonth(monthIdx, year);
+            const wDays = getWeekDaysDistribution(totalDays);
+
+            document.getElementById('headerShopName').innerText = shop;
+            document.getElementById('headerMonthText').innerText = `INCENTIVE FOR ${monthName} ${year}`;
+
+            const saved = localStorage.getItem(getEntryKey(shop, monthIdx, year));
+            const warningBanner = document.getElementById('entryWarningBanner');
+
+            if (saved) {
+                warningBanner.classList.add('hidden');
+                try {
+                    const data = JSON.parse(saved);
+                    weeksData = data.weeks;
+                    staffList = data.staff;
+                } catch (e) {}
+            } else {
+                warningBanner.classList.remove('hidden');
+                weeksData = [
+                    { week: "Week 1", days: wDays[0], target: 0, achieved: 0, tailor: 0, mukhawer: 0 },
+                    { week: "Week 2", days: wDays[1], target: 0, achieved: 0, tailor: 0, mukhawer: 0 },
+                    { week: "Week 3", days: wDays[2], target: 0, achieved: 0, tailor: 0, mukhawer: 0 },
+                    { week: "Week 4", days: wDays[3], target: 0, achieved: 0, tailor: 0, mukhawer: 0 }
+                ];
+                staffList = [];
+            }
+
+            renderWeeksTable();
+            renderAttendanceTable();
+            calculateAll();
+        }
+
+        function renderWeeksTable() {
+            const tbody = document.getElementById('weeksTableBody');
+            tbody.innerHTML = '';
+            weeksData.forEach((w, i) => {
+                const isAchieved = w.achieved >= w.target;
+                const statusBadge = isAchieved
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Achieved</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Not Achieved</span>`;
+                const salesInc = isAchieved ? (w.achieved * 0.015) : 0;
+                const tailorAmt = w.tailor * 1;
+                const mukhAmt = w.mukhawer * 5;
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="font-bold text-slate-900">${escapeHtml(w.week)}</td>
+                        <td><input type="number" class="num-input" value="${w.days}" onchange="updateWeek(${i}, 'days', this.value)"></td>
+                        <td><input type="number" class="num-input wide" value="${w.target}" onchange="updateWeek(${i}, 'target', this.value)"></td>
+                        <td><input type="number" class="num-input wide" value="${w.achieved}" onchange="updateWeek(${i}, 'achieved', this.value)"></td>
+                        <td>${statusBadge}</td>
+                        <td class="font-semibold text-slate-800">${salesInc.toFixed(2)} AED</td>
+                        <td><input type="number" class="num-input" value="${w.tailor}" onchange="updateWeek(${i}, 'tailor', this.value)"></td>
+                        <td class="font-semibold text-slate-800">${tailorAmt.toFixed(2)} AED</td>
+                        <td><input type="number" class="num-input" value="${w.mukhawer}" onchange="updateWeek(${i}, 'mukhawer', this.value)"></td>
+                        <td class="font-semibold text-slate-800">${mukhAmt.toFixed(2)} AED</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function updateWeek(idx, field, val) {
+            weeksData[idx][field] = parseFloat(val) || 0;
+            renderWeeksTable();
+            calculateAll();
+        }
+
+        function renderAttendanceTable() {
+            const tbody = document.getElementById('attendanceTableBody');
+            tbody.innerHTML = '';
+
+            if (staffList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-7 text-slate-500 font-medium">No staff members added yet for this shop. Click "+ Add Staff" to add staff.</td></tr>`;
+                return;
+            }
+
+            staffList.forEach((st, idx) => {
+                const totalDays = st.days.reduce((a, b) => a + b, 0);
+                const dClasses = [0, 1, 2, 3].map(w => (st.days[w] < weeksData[w].days ? 'day-short' : 'day-full'));
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="font-semibold text-slate-700">${escapeHtml(st.id)}</td>
+                        <td class="!text-left font-semibold text-slate-900">${escapeHtml(st.name)}</td>
+                        <td><span class="px-2.5 py-0.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700">${escapeHtml(st.role)}</span></td>
+                        <td><input type="number" class="num-input ${dClasses[0]}" value="${st.days[0]}" onchange="updateStaff(${idx}, 0, this.value)"></td>
+                        <td><input type="number" class="num-input ${dClasses[1]}" value="${st.days[1]}" onchange="updateStaff(${idx}, 1, this.value)"></td>
+                        <td><input type="number" class="num-input ${dClasses[2]}" value="${st.days[2]}" onchange="updateStaff(${idx}, 2, this.value)"></td>
+                        <td><input type="number" class="num-input ${dClasses[3]}" value="${st.days[3]}" onchange="updateStaff(${idx}, 3, this.value)"></td>
+                        <td class="font-bold text-indigo-700 bg-indigo-50/40" id="totalDays_${idx}">${totalDays}</td>
+                        <td class="no-print"><button type="button" onclick="removeStaff(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200">Delete</button></td>
+                    </tr>
+                `;
+            });
+        }
+
+        function updateStaff(staffIdx, weekIdx, val) {
+            staffList[staffIdx].days[weekIdx] = parseFloat(val) || 0;
+            renderAttendanceTable();
+            calculateAll();
+        }
+
+        function updateStaffBonus(staffIdx, val) {
+            const parsed = parseFloat(val);
+            staffList[staffIdx].customBonus = isNaN(parsed) ? 0 : parsed;
+            calculateAll();
+        }
+
+        function addStaffMember() {
+            const nextNum = 101 + staffList.length;
+            const id = `S${nextNum}`;
+            const name = `Staff Member ${nextNum}`;
+            const role = "Sales Executive";
+
+            staffList.push({
+                id,
+                name,
+                role,
+                days: [weeksData[0].days, weeksData[1].days, weeksData[2].days, weeksData[3].days]
+            });
+            renderAttendanceTable();
+            renderEntryTables();
+            calculateAll();
+            notify(`Added ${name} (${id}). Edit details directly in the table.`, 'success');
+        }
+
+        function addEntryStaffMember() {
+            addStaffMember();
+        }
+
+        function removeStaff(idx) {
+            const removed = staffList[idx]?.name || 'Staff';
+            staffList.splice(idx, 1);
+            renderAttendanceTable();
+            renderEntryTables();
+            calculateAll();
+            notify(`Removed ${removed}.`, 'info');
+        }
+
+        function renderEntryTables() {
+            const entryWeeks = document.getElementById('entryWeeksBody');
+            if (entryWeeks) {
+                entryWeeks.innerHTML = '';
+                weeksData.forEach((w, i) => {
+                    entryWeeks.innerHTML += `
+                        <tr>
+                            <td class="font-bold text-slate-900">${escapeHtml(w.week)}</td>
+                            <td><input type="number" class="num-input" value="${w.days}" onchange="updateEntryWeekDays(${i}, this.value)"></td>
+                            <td><input type="number" class="num-input wide" value="${w.target}" onchange="weeksData[${i}].target=parseFloat(this.value)||0; renderWeeksTable();"></td>
+                            <td><input type="number" class="num-input wide" value="${w.achieved}" onchange="weeksData[${i}].achieved=parseFloat(this.value)||0; renderWeeksTable();"></td>
+                            <td><input type="number" class="num-input" value="${w.tailor}" onchange="weeksData[${i}].tailor=parseFloat(this.value)||0; renderWeeksTable();"></td>
+                            <td><input type="number" class="num-input" value="${w.mukhawer}" onchange="weeksData[${i}].mukhawer=parseFloat(this.value)||0; renderWeeksTable();"></td>
+                        </tr>
+                    `;
+                });
+            }
+
+            const entryAtt = document.getElementById('entryAttendanceBody');
+            if (entryAtt) {
+                entryAtt.innerHTML = '';
+                if (staffList.length === 0) {
+                    entryAtt.innerHTML = `<tr><td colspan="8" class="py-7 text-slate-500 font-medium">No staff added for this shop. Click "+ Add Staff" to add members.</td></tr>`;
+                    return;
+                }
+                staffList.forEach((st, idx) => {
+                    const dClasses = [0, 1, 2, 3].map(w => (st.days[w] < weeksData[w].days ? 'day-short' : 'day-full'));
+
+                    entryAtt.innerHTML += `
+                        <tr>
+                            <td><input type="text" class="num-input" value="${escapeHtml(st.id)}" onchange="staffList[${idx}].id=this.value.trim()"></td>
+                            <td class="!text-left"><input type="text" class="num-input wide !text-left" value="${escapeHtml(st.name)}" onchange="staffList[${idx}].name=this.value.trim()"></td>
+                            <td>
+                                <select class="num-input wide" onchange="staffList[${idx}].role=this.value">
+                                    <option value="Sales Executive" ${st.role === 'Sales Executive' ? 'selected' : ''}>Sales Executive</option>
+                                    <option value="Manager" ${st.role === 'Manager' ? 'selected' : ''}>Manager</option>
+                                    <option value="Tailor" ${st.role === 'Tailor' ? 'selected' : ''}>Tailor</option>
+                                </select>
+                            </td>
+                            <td><input type="number" class="num-input ${dClasses[0]}" value="${st.days[0]}" onchange="staffList[${idx}].days[0]=parseFloat(this.value)||0; renderEntryTables();"></td>
+                            <td><input type="number" class="num-input ${dClasses[1]}" value="${st.days[1]}" onchange="staffList[${idx}].days[1]=parseFloat(this.value)||0; renderEntryTables();"></td>
+                            <td><input type="number" class="num-input ${dClasses[2]}" value="${st.days[2]}" onchange="staffList[${idx}].days[2]=parseFloat(this.value)||0; renderEntryTables();"></td>
+                            <td><input type="number" class="num-input ${dClasses[3]}" value="${st.days[3]}" onchange="staffList[${idx}].days[3]=parseFloat(this.value)||0; renderEntryTables();"></td>
+                            <td><button type="button" onclick="removeStaff(${idx}); renderEntryTables();" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200">Delete</button></td>
+                        </tr>
+                    `;
+                });
+            }
+        }
+
+        function updateEntryWeekDays(wIdx, val) {
+            weeksData[wIdx].days = parseFloat(val) || 0;
+            renderWeeksTable();
+            renderEntryTables();
+        }
+
+        /* Incentive Calculation Engine */
+        function calculateAll() {
+            const totalTarget = weeksData.reduce((acc, w) => acc + (parseFloat(w.target) || 0), 0);
+            const totalAchieved = weeksData.reduce((acc, w) => acc + (parseFloat(w.achieved) || 0), 0);
+
+            let totalStaffWorkingDaysPerWeek = [0, 0, 0, 0];
+            let nonTailorsWorkingDaysPerWeek = [0, 0, 0, 0];
+
+            staffList.forEach(st => {
+                const isTailor = st.role && st.role.toLowerCase() === 'tailor';
+                for (let i = 0; i < 4; i++) {
+                    const d = st.days[i] || 0;
+                    totalStaffWorkingDaysPerWeek[i] += d;
+                    if (!isTailor) nonTailorsWorkingDaysPerWeek[i] += d;
+                }
+            });
+
+            const weekPools = weeksData.map((w, wIdx) => {
+                const isAchieved = w.achieved >= w.target;
+                const salesInc = isAchieved ? (w.achieved * 0.015) : 0;
+                const tailorAmt = w.tailor * 1;
+                const incTailorPool = salesInc + tailorAmt;
+                const mukhTotalAmt = isAchieved ? (w.mukhawer * 5) : 0;
+
+                return {
+                    isAchieved,
+                    incTailorPool,
+                    mukhTailorTotal: mukhTotalAmt * 0.5,
+                    mukhNonTailorHalf: mukhTotalAmt * 0.5,
+                    totalStaffDays: totalStaffWorkingDaysPerWeek[wIdx],
+                    nonTailorDays: nonTailorsWorkingDaysPerWeek[wIdx]
+                };
+            });
+
+            const achievedCount = weekPools.filter(wp => wp.isAchieved).length;
+            document.getElementById('achievedCount').innerText = achievedCount;
+
+            const defaultBonusPerStaff = (achievedCount >= bonusConfig.requiredWeeks) ? bonusConfig.bonusAmount : 0;
+            const bonusBadge = document.getElementById('bonusStatusBadge');
+
+            if (achievedCount >= bonusConfig.requiredWeeks) {
+                bonusBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                bonusBadge.innerText = `Qualified (${achievedCount} Weeks · ${bonusConfig.bonusAmount} AED)`;
+            } else {
+                bonusBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+                bonusBadge.innerText = `Not Qualified (${achievedCount}/${bonusConfig.requiredWeeks} Weeks)`;
+            }
+            document.getElementById('bonusAmountDisplay').innerText = defaultBonusPerStaff.toFixed(2) + ' AED';
+
+            const ledgerBody = document.getElementById('ledgerTableBody');
+            ledgerBody.innerHTML = '';
+
+            let totalPayoutAll = 0;
+
+            if (staffList.length === 0) {
+                ledgerBody.innerHTML = `<tr><td colspan="21" class="py-7 text-slate-500 font-medium">No staff attendance records available for this shop.</td></tr>`;
+            } else {
+                const tailorsListPerWeek = [0, 1, 2, 3].map(wIdx =>
+                    staffList.filter(st => (st.role && st.role.toLowerCase() === 'tailor') && (st.days[wIdx] > 0))
+                );
+
+                staffList.forEach((st, sIdx) => {
+                    const isTailor = st.role && st.role.toLowerCase() === 'tailor';
+                    const totalStaffDays = st.days.reduce((a, b) => a + b, 0);
+
+                    const wResults = [0, 1, 2, 3].map(wIdx => {
+                        const stDays = st.days[wIdx];
+                        const wp = weekPools[wIdx];
+
+                        const incTailorShare = (wp.totalStaffDays > 0 && wp.isAchieved)
+                            ? (wp.incTailorPool * stDays / wp.totalStaffDays)
+                            : 0;
+
+                        let mukhShare = 0;
+                        if (wp.isAchieved && stDays > 0) {
+                            if (isTailor) {
+                                const activeTailorsCount = tailorsListPerWeek[wIdx].length;
+                                if (activeTailorsCount > 0) mukhShare += (wp.mukhTailorTotal / activeTailorsCount);
+                            } else {
+                                mukhShare += (wp.nonTailorDays > 0) ? (wp.mukhNonTailorHalf * stDays / wp.nonTailorDays) : 0;
+                            }
+                        }
+
+                        const staffTotalWeekShare = incTailorShare + mukhShare;
+                        const highlightClass = (wp.isAchieved && staffTotalWeekShare > 0) ? 'payout-active' : '';
+                        return { incTailorShare, mukhShare, staffTotalWeekShare, highlightClass };
+                    });
+
+                    const staffBonus = (st.customBonus !== undefined) ? st.customBonus : defaultBonusPerStaff;
+                    const sumWeeklyIncentives = wResults.reduce((acc, cur) => acc + cur.staffTotalWeekShare, 0);
+                    const totalIncentive = Math.round(sumWeeklyIncentives + staffBonus);
+                    totalPayoutAll += totalIncentive;
+
+                    ledgerBody.innerHTML += `
+                        <tr>
+                            <td class="pin-id font-semibold text-slate-700">${escapeHtml(st.id)}</td>
+                            <td class="pin-name !text-left font-semibold text-slate-900">${escapeHtml(st.name)}</td>
+                            <td class="font-bold text-slate-800">${totalStaffDays}</td>
+
+                            <td class="w1-cell">${st.days[0]}</td>
+                            <td class="w1-cell">${wResults[0].incTailorShare.toFixed(1)}</td>
+                            <td class="w1-cell">${wResults[0].mukhShare.toFixed(1)}</td>
+                            <td class="w1-cell ${wResults[0].highlightClass}">${wResults[0].staffTotalWeekShare.toFixed(1)}</td>
+
+                            <td class="w2-cell">${st.days[1]}</td>
+                            <td class="w2-cell">${wResults[1].incTailorShare.toFixed(1)}</td>
+                            <td class="w2-cell">${wResults[1].mukhShare.toFixed(1)}</td>
+                            <td class="w2-cell ${wResults[1].highlightClass}">${wResults[1].staffTotalWeekShare.toFixed(1)}</td>
+
+                            <td class="w3-cell">${st.days[2]}</td>
+                            <td class="w3-cell">${wResults[2].incTailorShare.toFixed(1)}</td>
+                            <td class="w3-cell">${wResults[2].mukhShare.toFixed(1)}</td>
+                            <td class="w3-cell ${wResults[2].highlightClass}">${wResults[2].staffTotalWeekShare.toFixed(1)}</td>
+
+                            <td class="w4-cell">${st.days[3]}</td>
+                            <td class="w4-cell">${wResults[3].incTailorShare.toFixed(1)}</td>
+                            <td class="w4-cell">${wResults[3].mukhShare.toFixed(1)}</td>
+                            <td class="w4-cell ${wResults[3].highlightClass}">${wResults[3].staffTotalWeekShare.toFixed(1)}</td>
+
+                            <td><input type="number" class="num-input" value="${staffBonus}" onchange="updateStaffBonus(${sIdx}, this.value)"></td>
+                            <td class="font-bold text-indigo-700 bg-indigo-50/70">${totalIncentive} AED</td>
+                        </tr>
+                    `;
+                });
+            }
+
+            /* Sync KPI Cards */
+            document.getElementById('kpiSalesAchieved').innerText = `${totalAchieved.toLocaleString()} AED`;
+            document.getElementById('kpiSalesTarget').innerText = `Target: ${totalTarget.toLocaleString()} AED`;
+            document.getElementById('kpiWeeksQualified').innerText = `${achievedCount} / 4`;
+            document.getElementById('kpiBonusCondition').innerText = `Bonus at ${bonusConfig.requiredWeeks}+ wks (${bonusConfig.bonusAmount} AED)`;
+            document.getElementById('kpiTotalPayout').innerText = `${totalPayoutAll.toLocaleString()} AED`;
+            document.getElementById('kpiStaffCount').innerText = String(staffList.length);
+        }
+
+        function saveRecordDirect() {
+            const shop = document.getElementById('shopName').value;
+            const mSel = document.getElementById('monthSelect');
+            const monthName = mSel.options[mSel.selectedIndex].text.toUpperCase();
+            const year = document.getElementById('yearSelect').value;
+            const dateStr = new Date().toISOString().split('T')[0];
+            const recordKey = `sara_saved_report_${shop}_${monthName}_${year}_${Date.now()}`;
+
+            let totalStaffWorkingDaysPerWeek = [0, 0, 0, 0];
+            let nonTailorsWorkingDaysPerWeek = [0, 0, 0, 0];
+
+            staffList.forEach(st => {
+                const isTailor = st.role && st.role.toLowerCase() === 'tailor';
+                for (let i = 0; i < 4; i++) {
+                    const d = st.days[i] || 0;
+                    totalStaffWorkingDaysPerWeek[i] += d;
+                    if (!isTailor) nonTailorsWorkingDaysPerWeek[i] += d;
+                }
+            });
+
+            const tailorsListPerWeek = [0, 1, 2, 3].map(wIdx =>
+                staffList.filter(st => (st.role && st.role.toLowerCase() === 'tailor') && (st.days[wIdx] > 0))
+            );
+
+            const weekPools = weeksData.map((w, wIdx) => {
+                const isAchieved = w.achieved >= w.target;
+                const salesInc = isAchieved ? (w.achieved * 0.015) : 0;
+                const tailorAmt = w.tailor * 1;
+                const incTailorPool = salesInc + tailorAmt;
+                const mukhTotalAmt = isAchieved ? (w.mukhawer * 5) : 0;
+                return {
+                    incTailorPool,
+                    mukhTailorTotal: mukhTotalAmt * 0.5,
+                    mukhNonTailorHalf: mukhTotalAmt * 0.5,
+                    isAchieved,
+                    totalStaffDays: totalStaffWorkingDaysPerWeek[wIdx],
+                    nonTailorDays: nonTailorsWorkingDaysPerWeek[wIdx]
+                };
+            });
+
+            const achievedCount = weeksData.filter(w => w.achieved >= w.target).length;
+            const defaultBonus = (achievedCount >= bonusConfig.requiredWeeks) ? bonusConfig.bonusAmount : 0;
+
+            const staffSummary = staffList.map(st => {
+                const isTailor = st.role && st.role.toLowerCase() === 'tailor';
+                const totalDays = st.days.reduce((a, b) => a + b, 0);
+                const wShares = [0, 1, 2, 3].map(wIdx => {
+                    const stDays = st.days[wIdx];
+                    const wp = weekPools[wIdx];
+                    const incTailorShare = (wp.totalStaffDays > 0 && wp.isAchieved) ? (wp.incTailorPool * stDays / wp.totalStaffDays) : 0;
+                    let mukhShare = 0;
+                    if (wp.isAchieved && stDays > 0) {
+                        if (isTailor) {
+                            const activeTailorsCount = tailorsListPerWeek[wIdx].length;
+                            if (activeTailorsCount > 0) mukhShare += (wp.mukhTailorTotal / activeTailorsCount);
+                        } else {
+                            mukhShare += (wp.nonTailorDays > 0) ? (wp.mukhNonTailorHalf * stDays / wp.nonTailorDays) : 0;
+                        }
+                    }
+                    return incTailorShare + mukhShare;
+                });
+                const staffBonus = (st.customBonus !== undefined) ? st.customBonus : defaultBonus;
+                const totalInc = Math.round(wShares.reduce((a, b) => a + b, 0) + staffBonus);
+                return {
+                    id: st.id,
+                    name: st.name,
+                    totalDays,
+                    w1: wShares[0],
+                    w2: wShares[1],
+                    w3: wShares[2],
+                    w4: wShares[3],
+                    bonus: staffBonus,
+                    totalIncentive: totalInc
+                };
+            });
+
+            localStorage.setItem(recordKey, JSON.stringify({
+                shop,
+                month: monthName,
+                year,
+                date: dateStr,
+                staffData: staffSummary
+            }));
+
+            saveFullBackupToGoogleDrive('report_save', true);
+            notify(`Saved report for ${shop} (${monthName} ${year}) & synced to Google Sheet.`, 'success');
+        }
+
+        /* Tab 5: Saved Reports */
+        function populateSavedReportsDropdown() {
+            const select = document.getElementById('savedReportsList');
+            const fShop = document.getElementById('filterShop').value;
+            const fMonth = document.getElementById('filterMonth').value;
+            const fYear = document.getElementById('filterYear').value;
+
+            select.innerHTML = '';
+            const keys = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k.startsWith('sara_saved_report_')) keys.push(k);
+            }
+
+            const filteredKeys = keys.filter(k => {
+                try {
+                    const data = JSON.parse(localStorage.getItem(k));
+                    if (fShop !== 'ALL' && data.shop !== fShop) return false;
+                    if (fMonth !== 'ALL' && data.month !== fMonth) return false;
+                    if (fYear !== 'ALL' && String(data.year) !== String(fYear)) return false;
+                    return true;
+                } catch (e) { return false; }
+            });
+
+            if (filteredKeys.length === 0) {
+                select.innerHTML = '<option value="">No matching saved reports</option>';
+                document.getElementById('savedLedgerBody').innerHTML = '<tr><td colspan="9" class="py-7 text-slate-500">No report data available.</td></tr>';
+                return;
+            }
+
+            filteredKeys.forEach(k => {
+                try {
+                    const data = JSON.parse(localStorage.getItem(k));
+                    const opt = document.createElement('option');
+                    opt.value = k;
+                    opt.innerText = `${data.shop} - ${data.month} ${data.year} (${data.date})`;
+                    select.appendChild(opt);
+                } catch (e) {}
+            });
+            loadSavedReport();
+        }
+
+        function loadSavedReport() {
+            const key = document.getElementById('savedReportsList').value;
+            if (!key) return;
+            const data = JSON.parse(localStorage.getItem(key));
+            if (!data) return;
+
+            document.getElementById('savedHeaderShop').innerText = data.shop;
+            document.getElementById('savedHeaderMonth').innerText = `INCENTIVE REPORT - ${data.month} ${data.year}`;
+            document.getElementById('savedHeaderDate').innerText = 'Date: ' + data.date;
+
+            const tbody = document.getElementById('savedLedgerBody');
+            tbody.innerHTML = '';
+
+            (data.staffData || []).forEach(st => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="font-semibold text-slate-700">${escapeHtml(st.id)}</td>
+                        <td class="!text-left font-semibold text-slate-900">${escapeHtml(st.name)}</td>
+                        <td class="font-bold">${st.totalDays}</td>
+                        <td class="w1-cell">${Number(st.w1).toFixed(1)}</td>
+                        <td class="w2-cell">${Number(st.w2).toFixed(1)}</td>
+                        <td class="w3-cell">${Number(st.w3).toFixed(1)}</td>
+                        <td class="w4-cell">${Number(st.w4).toFixed(1)}</td>
+                        <td class="font-semibold">${Number(st.bonus).toFixed(2)}</td>
+                        <td class="font-bold text-indigo-700 bg-indigo-50/70">${st.totalIncentive} AED</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function deleteSavedReport() {
+            const key = document.getElementById('savedReportsList').value;
+            if (!key) return;
+            localStorage.removeItem(key);
+            populateSavedReportsDropdown();
+            notify('Saved report deleted.', 'info');
+        }
+
+        /* Tab 6: Staff Wise Incentive */
+        function initStaffReportPage() {
+            const staffNamesSet = new Set();
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k.startsWith('sara_saved_report_')) {
+                    try {
+                        const data = JSON.parse(localStorage.getItem(k));
+                        (data.staffData || []).forEach(st => staffNamesSet.add(st.name));
+                    } catch (e) {}
+                }
+            }
+
+            const selStaff = document.getElementById('filterStaffName');
+            const prev = selStaff.value;
+            selStaff.innerHTML = '<option value="ALL">All Staff Members</option>';
+            staffNamesSet.forEach(name => {
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.innerText = name;
+                selStaff.appendChild(opt);
+            });
+            if (Array.from(selStaff.options).some(o => o.value === prev)) selStaff.value = prev;
+
+            renderStaffWiseReport();
+        }
+
+        function renderStaffWiseReport() {
+            const selStaff = document.getElementById('filterStaffName').value;
+            const selMonth = document.getElementById('filterStaffMonth').value;
+            const selYear = document.getElementById('filterStaffYear').value;
+            const tbody = document.getElementById('staffLedgerBody');
+            tbody.innerHTML = '';
+
+            const rows = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k.startsWith('sara_saved_report_')) {
+                    try {
+                        const data = JSON.parse(localStorage.getItem(k));
+                        if (selMonth !== 'ALL' && data.month !== selMonth) continue;
+                        if (selYear !== 'ALL' && String(data.year) !== String(selYear)) continue;
+
+                        (data.staffData || []).forEach(st => {
+                            if (selStaff === 'ALL' || st.name === selStaff) {
+                                rows.push({
+                                    id: st.id,
+                                    name: st.name,
+                                    shop: data.shop,
+                                    month: data.month,
+                                    year: data.year,
+                                    totalIncentive: st.totalIncentive
+                                });
+                            }
+                        });
+                    } catch (e) {}
+                }
+            }
+
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-7 text-slate-500">No records found across the 11 shops.</td></tr>';
+                return;
+            }
+
+            rows.forEach(r => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="font-semibold text-slate-700">${escapeHtml(r.id)}</td>
+                        <td class="!text-left font-semibold text-slate-900">${escapeHtml(r.name)}</td>
+                        <td class="!text-left">${escapeHtml(r.shop)}</td>
+                        <td>${escapeHtml(r.month)}</td>
+                        <td>${escapeHtml(String(r.year))}</td>
+                        <td class="font-bold text-indigo-700 bg-indigo-50/70">${r.totalIncentive} AED</td>
+                    </tr>
+                `;
+            });
+        }
+
+        /* Exports */
+        function exportStaffWiseExcel() {
+            const wb = XLSX.utils.book_new();
+            const wsData = [
+                ["STAFF WISE INCENTIVE REPORT (ALL 11 SHOPS)"],
+                [],
+                ["Staff ID", "Staff Name", "Shop Name", "Month", "Year", "Total Incentive (AED)"]
+            ];
+            document.querySelectorAll('#staffLedgerBody tr').forEach(r => {
+                const cols = r.querySelectorAll('td');
+                if (cols.length >= 6) {
+                    wsData.push([cols[0].innerText, cols[1].innerText, cols[2].innerText, cols[3].innerText, cols[4].innerText, cols[5].innerText]);
+                }
+            });
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(wsData), "Staff Incentive Report");
+            XLSX.writeFile(wb, `Sara_All_Shops_Staff_Incentive_Report.xlsx`);
+            notify('Exported Staff Report (.xlsx).', 'success');
+        }
+
+        function downloadImage() {
+            const el = document.getElementById('exportableReport');
+            html2canvas(el, { scale: 2, backgroundColor: '#ffffff' }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `Sara_Shop_Incentive_${document.getElementById('shopName').value}_${document.getElementById('monthSelect').value}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                notify('Downloaded PNG report.', 'success');
+            });
+        }
+
+        function exportFinalLedgerExcel() {
+            const wb = XLSX.utils.book_new();
+            const wsData = [
+                ["SARA SHOP INCENTIVE LEDGER"],
+                ["Shop:", document.getElementById('shopName').value, "Month:", document.getElementById('monthSelect').options[document.getElementById('monthSelect').selectedIndex].text, "Year:", document.getElementById('yearSelect').value, "Date:", new Date().toISOString().split('T')[0]],
+                [],
+                ["Staff ID", "Staff Name", "Total Days", "Week 1 Share", "Week 2 Share", "Week 3 Share", "Week 4 Share", "Monthly Bonus", "Total Incentive"]
+            ];
+
+            document.querySelectorAll('#ledgerTableBody tr').forEach(r => {
+                const cols = r.querySelectorAll('td');
+                if (cols.length >= 21) {
+                    wsData.push([
+                        cols[0].innerText, cols[1].innerText, cols[2].innerText,
+                        cols[6].innerText, cols[10].innerText, cols[14].innerText, cols[18].innerText,
+                        cols[19].querySelector('input') ? cols[19].querySelector('input').value : '0',
+                        cols[20].innerText
+                    ]);
+                }
+            });
+
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(wsData), "Ledger");
+            XLSX.writeFile(wb, `Sara_Shop_Incentive_${document.getElementById('shopName').value}.xlsx`);
+            notify('Exported Final Ledger (.xlsx).', 'success');
+        }
+
+        function exportSavedReportExcel() {
+            const key = document.getElementById('savedReportsList').value;
+            if (!key) {
+                notify('No saved report selected.', 'warning');
+                return;
+            }
+            const data = JSON.parse(localStorage.getItem(key));
+            const wb = XLSX.utils.book_new();
+            const wsData = [
+                ["SARA ARCHIVED INCENTIVE REPORT"],
+                ["Shop:", data.shop, "Month:", data.month, "Year:", data.year, "Date:", data.date],
+                [],
+                ["Staff ID", "Staff Name", "Total Days", "Week 1", "Week 2", "Week 3", "Week 4", "Monthly Bonus", "Total Incentive"]
+            ];
+
+            document.querySelectorAll('#savedLedgerBody tr').forEach(r => {
+                const cols = r.querySelectorAll('td');
+                if (cols.length >= 9) {
+                    wsData.push([cols[0].innerText, cols[1].innerText, cols[2].innerText, cols[3].innerText, cols[4].innerText, cols[5].innerText, cols[6].innerText, cols[7].innerText, cols[8].innerText]);
+                }
+            });
+
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(wsData), "Saved Report");
+            XLSX.writeFile(wb, `Sara_Saved_Report_${data.shop}_${data.month}_${data.year}.xlsx`);
+            notify('Exported Saved Report (.xlsx).', 'success');
+        }
+
+        function downloadPDF() {
+            const { jsPDF } = window.jspdf;
+            const el = document.getElementById('exportableReport');
+            html2canvas(el, { scale: 2, backgroundColor: '#ffffff' }).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF('landscape', 'mm', 'a4');
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+                pdf.addImage(imgData, 'PNG', 0, 10, pdfWidth, pdfHeight);
+                pdf.save(`Sara_Shop_Incentive_${document.getElementById('shopName').value}.pdf`);
+                notify('Downloaded PDF backup.', 'success');
+            });
+        }
+    </script>
+</body>
+</html>

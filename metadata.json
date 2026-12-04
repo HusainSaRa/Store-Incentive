@@ -1,0 +1,6 @@
+{
+  "name": "Sara Shop Incentive & Payout Studio",
+  "description": "Retail incentive calculation, weekly target tracking, tailor & mukhawer production, attendance, and multi-shop payout ledger for Sara's 11 retail stores.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
